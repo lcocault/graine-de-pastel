@@ -6,7 +6,7 @@
 
   /* Référentiels */
   var ZONES = ["visage", "corps", "lèvres", "yeux", "hygiène/fragrance", "autre"];
-  var CATS = ["nettoyant", "tonique", "sérum", "crème", "baume", "soin corps", "parfum", "accessoire", "autre"];
+  var CATS = ["nettoyant", "tonique", "sérum", "crème", "baume", "masque/gommage", "soin corps", "parfum", "accessoire", "autre"];
   var SKINS = ["sensible", "normale", "sèche", "sèche/alipidique", "mixte", "grasse", "tendance atopique", "mature"];
   var TEXTURES = ["huile", "baume", "crème", "lait", "gel", "fluide", "mousse", "autre"];
   var SCENTS = ["florale", "boisée", "hespéridée", "ambrée", "fougère", "chyprée", "aromatique", "gourmande", "autre"];
@@ -23,11 +23,11 @@
   var ZONE_RULES = {
     "visage": {
       skins: SKINS,
-      concerns: ["hydratation", "déshydratation", "sécheresse", "inconfort", "rougeurs", "imperfections", "éclat", "taches", "fermeté/rides", "autre"]
+      concerns: ["hydratation", "déshydratation", "sécheresse", "inconfort", "rougeurs", "imperfections", "éclat", "taches", "fermeté/rides", "réparation", "autre"]
     },
     "corps": {
       skins: ["sensible", "normale", "sèche", "sèche/alipidique", "tendance atopique"],
-      concerns: ["sécheresse", "tiraillements", "inconfort", "fermeté", "vergetures", "après-soleil", "massage", "autre"]
+      concerns: ["hydratation", "sécheresse", "tiraillements", "inconfort", "réparation", "fermeté", "vergetures", "après-soleil", "massage", "autre"]
     },
     "yeux": {
       skins: ["sensible"],

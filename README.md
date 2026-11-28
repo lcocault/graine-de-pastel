@@ -32,4 +32,6 @@ Déposer `index.html`, `.htaccess`, `css/`, `js/` et `data/` dans le répertoire
 
 ## État des données
 
-Le catalogue est **vide** : aucun produit n'a pu être vérifié lors de la création (le site de la marque n'était pas accessible). Les produits, prix, liens de fiches, pages visage/corps/histoire, date de vérification et routines sont **à compléter**. Les liens « sources » pointent vers l'accueil de la marque en attendant.
+41 produits relevés le 2026-11-28 sur la boutique officielle. Zone, catégorie, types de peau et préoccupations reprennent les collections et étiquettes de la marque (« Peau sèche », « Préoccupations › Éclat », « Toniques »…) ; texture et concentration ne sont renseignées que lorsque le nom officiel les indique littéralement (« Huile… », « Eau de parfum… »). Prix : prix public habituel, hors promotion. Ne sont pas repris : les doublons « Imparfait », doses d'essai, soins cabine, routines, coffrets et trousses, cartes cadeau, appareils et objets de décoration, produits épuisés.
+
+À compléter : actifs, bénéfices, familles olfactives, formats, « sans parfum », publics particuliers et moments d'utilisation (les routines restent vides tant que `routineMoment` n'est pas renseigné). Deux fiches sont « à vérifier » : `serum-raffermissant` (prix) et `celeste` (nom identique à une autre eau de parfum).
