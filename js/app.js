@@ -153,11 +153,13 @@
     form.addEventListener("submit", function (e) { e.preventDefault(); });
   }
 
-  /* Critères renseignés : ok(p) indique si le produit convient, miss(p) explique le compromis sinon. */
+  /* Critères renseignés : ok(p) indique si le produit convient, miss(p) explique le compromis sinon.
+     Un critère strict (précaution : public particulier, sans parfum) n'est jamais assoupli ;
+     none est le message affiché quand aucun produit ne le remplit. */
   function criteria(F, budget) {
     var crit = [];
-    function add(val, label, ok, miss) {
-      if (val) crit.push({ label: label, ok: ok, miss: typeof miss === "function" ? miss : function () { return miss; } });
+    function add(val, label, ok, miss, none) {
+      if (val) crit.push({ label: label, ok: ok, miss: typeof miss === "function" ? miss : function () { return miss; }, strict: !!none, none: none });
     }
     function sameField(field, v, what) {
       return [function (p) { return p[field] === v; },
@@ -181,10 +183,11 @@
     add(fo, "format « " + fo + " »", function (p) { return p.format === fo; }, function (p) {
       return p.format ? "format différent (" + p.format + ")" : "format non renseigné";
     });
-    add(au, "indiqué : " + au, function (p) { return list(p.suitableFor).indexOf(au) !== -1; }, "non indiqué comme adapté (" + au + ")");
+    add(au, "indiqué : " + au, function (p) { return list(p.suitableFor).indexOf(au) !== -1; }, "non indiqué comme adapté (" + au + ")",
+      "La marque n'indique aucun produit comme adapté (" + au + ") : demander l'avis d'un professionnel de santé.");
     add(F.ff.checked, "sans parfum", function (p) { return p.fragranceFree === true; }, function (p) {
       return p.fragranceFree === false ? "contient du parfum" : "absence de parfum non vérifiée";
-    });
+    }, "Aucun produit n'est indiqué sans parfum dans les données de la marque.");
     if (budget != null) add(true, "budget ≤ " + budget + " €", function (p) { return hasPrice(p) && p.price <= budget; }, function (p) {
       return hasPrice(p) ? "prix (" + fmtPrice(p) + ") au-dessus du budget" : "prix à vérifier";
     });
@@ -288,22 +291,38 @@
       box.appendChild(el("p", "Choisissez au moins un critère pour obtenir des suggestions.", "empty"));
       return;
     }
-    var scored = PRODUCTS.map(function (p) {
+    /* Les critères stricts filtrent d'abord : ils ne font jamais l'objet d'un compromis. */
+    var strict = crit.filter(function (c) { return c.strict; });
+    var soft = crit.filter(function (c) { return !c.strict; });
+    var pool = PRODUCTS.filter(function (p) { return strict.every(function (c) { return c.ok(p); }); });
+    if (strict.length && !pool.length) {
+      strict.forEach(function (c) { box.appendChild(el("p", c.none, "notice strong")); });
+      box.appendChild(emptyState(PRODUCTS.length
+        ? "Aucun produit ne peut être proposé avec ces critères."
+        : "Aucun produit n'a encore été renseigné (données à compléter dans data/products.js)."));
+      return;
+    }
+    var strictLabels = strict.map(function (c) { return c.label; });
+    var scored = pool.map(function (p) {
       var okc = [], ko = [];
-      crit.forEach(function (c) {
+      soft.forEach(function (c) {
         if (c.ok(p)) okc.push(c.label);
         else ko.push(c.miss(p));
       });
-      return { p: p, ok: okc, ko: ko };
+      return { p: p, ok: strictLabels.concat(okc), nOk: okc.length, ko: ko };
     });
     var exact = scored.filter(function (s) { return !s.ko.length; });
     var shown = exact, intro;
     if (exact.length) {
       intro = exact.length + " produit" + (exact.length > 1 ? "s compatibles" : " compatible") + " avec tous les critères renseignés.";
     } else {
-      shown = scored.filter(function (s) { return s.ok.length; }).sort(function (x, y) { return y.ok.length - x.ok.length; });
+      /* Résultats les plus proches : seulement ceux auxquels il manque le moins de critères. */
+      var near = scored.filter(function (s) { return s.nOk; });
+      var minKo = near.reduce(function (m, s) { return Math.min(m, s.ko.length); }, Infinity);
+      shown = near.filter(function (s) { return s.ko.length === minKo; });
       intro = shown.length
-        ? "Aucun produit ne correspond exactement. Voici les résultats les plus proches, avec le compromis indiqué."
+        ? "Aucun produit ne correspond exactement. Voici les plus proches : il leur manque " + minKo + " critère" + (minKo > 1 ? "s" : "") + ", indiqué" + (minKo > 1 ? "s" : "") + " en compromis."
+          + (strict.length ? " Les critères « public particulier » et « sans parfum » ne sont jamais assouplis." : "")
         : "Aucun produit ne correspond, même partiellement.";
     }
     box.appendChild(el("p", intro, "count"));
@@ -340,14 +359,14 @@
       if (sel.zone && sel.zone.indexOf(p.zone) === -1) return false;
       if (sel.category && sel.category.indexOf(p.category) === -1) return false;
       if ((p.area || "") !== (sel.area || "")) return false;
-      if (prof.fragranceFree && p.fragranceFree === false) return false;
+      if (!prof.strict.every(function (c) { return c.ok(p); })) return false;
       var m = list(p.routineMoment);
       if (sel.moment && m.length && m.indexOf(sel.moment) === -1) return false;
       if (known && list(p.skinTypes).length && !keys.some(function (k) { return p.skinTypes.indexOf(k) !== -1; })) return false;
       return true;
     }).map(function (p) {
       var skinOk = keys.some(function (k) { return list(p.skinTypes).indexOf(k) !== -1; });
-      var conc = sel.concerns ? prof.concerns.filter(function (c) { return list(p.concerns).indexOf(c) !== -1; }) : [];
+      var conc = sel.adapterALaPreoccupation ? prof.concerns.filter(function (c) { return list(p.concerns).indexOf(c) !== -1; }) : [];
       var score = conc.length * 3 + (skinOk ? 2 : 0);
       var momentOk = !!sel.moment && list(p.routineMoment).indexOf(sel.moment) !== -1;
       if (momentOk && score > 0) score += 4;
@@ -379,16 +398,50 @@
     var prof = {
       skin: skin,
       concerns: concern ? [concern] : list((RULES.defaultConcerns || {})[skin]),
-      fragranceFree: a.ff.checked
+      /* Mêmes critères stricts que le conseiller (public particulier, sans parfum). */
+      strict: criteria(a, null).filter(function (c) { return c.strict; })
     };
 
     var sec = el("div", null, "panel routine");
     sec.appendChild(el("h3", "Routine proposée : " + R.title.toLowerCase() + (skin ? ", peau " + skin : "")));
+    var unmet = prof.strict.filter(function (c) { return !PRODUCTS.some(function (p) { return c.ok(p); }); });
+    if (unmet.length) {
+      unmet.forEach(function (c) { sec.appendChild(el("p", c.none, "notice strong")); });
+      sec.appendChild(el("p", "Aucune routine ne peut être composée avec les produits de la gamme pour ces critères.", "hint"));
+      box.appendChild(sec);
+      return;
+    }
     var basis = "Trame du cours CAP, remplie avec les produits dont la marque indique le type de peau ou la préoccupation.";
     if (prof.concerns.length) basis += (byDefault ? " Besoin retenu par défaut pour ce type de peau : " : " Préoccupation : ") + prof.concerns.join(", ") + ".";
+    var only = [];
+    if (a.audience.value) only.push("adaptés (" + a.audience.value + ")");
+    if (a.ff.checked) only.push("sans parfum");
+    if (only.length) basis += " Seuls les produits indiqués par la marque comme " + only.join(" et ") + " sont retenus.";
     sec.appendChild(el("p", basis, "hint"));
-    if (a.audience.value) {
-      sec.appendChild(el("p", "Public « " + a.audience.value + " » : la marque ne donne pas d'indication sur ces produits pour ce public. Demander l'avis d'un professionnel de santé avant de proposer cette routine.", "notice strong"));
+
+    /* Règles propres aux préoccupations retenues (data/routines.js, concernRules). */
+    var focus = {}, added = {}, objectives = [], concernTips = [];
+    prof.concerns.forEach(function (c) {
+      var r = (RULES.concernRules || {})[c];
+      if (!r) return;
+      if (r.objective) objectives.push({ c: c, text: r.objective });
+      Object.keys(r.emphasize || {}).forEach(function (id) { (focus[id] = focus[id] || []).push({ c: c, text: r.emphasize[id] }); });
+      list(r.add).forEach(function (x) {
+        if (x.routine && x.routine !== kind) return;
+        var lst = added[x.moment] = added[x.moment] || [];
+        if (!lst.some(function (s) { return s.id === x.step.id; })) lst.push(x.step);
+      });
+      list(r.advice).forEach(function (t) { if (concernTips.indexOf(t) === -1) concernTips.push(t); });
+    });
+    if (objectives.length) {
+      var obj = el("ul", null, "objectives");
+      objectives.forEach(function (o) {
+        var li = el("li");
+        li.appendChild(el("strong", "Objectif (" + o.c + ") : "));
+        li.appendChild(document.createTextNode(o.text));
+        obj.appendChild(li);
+      });
+      sec.appendChild(obj);
     }
 
     var chosen = {};
@@ -397,12 +450,16 @@
       var col = el("div", null, "moment");
       col.appendChild(el("h4", m.name));
       var ol = el("ol");
-      m.steps.forEach(function (step) {
+      m.steps.concat(added[m.name] || []).forEach(function (step) {
         var li = el("li");
         var head = el("p", null, "step");
         head.appendChild(el("strong", step.label));
         if (step.optional) head.appendChild(document.createTextNode(" (" + step.optional + ")"));
         li.appendChild(head);
+        if (step.id && focus[step.id]) {
+          li.className = "step-focus";
+          li.appendChild(el("p", focus[step.id].map(function (f) { return "Pour « " + f.c + " » : " + f.text; }).join(" "), "step-focus-note"));
+        }
         var c = step.select ? candidates(step.select, prof) : [];
         if (!c.length) {
           li.appendChild(el("p", step.missing || "Aucun produit de la gamme relevée ne convient à ces critères pour cette étape.", "step-missing"));
@@ -437,6 +494,7 @@
     var tips = [];
     var advice = kind === "visage" ? RULES.skinAdvice : R.skinAdvice;
     if (skin && advice && advice[skin]) tips.push(advice[skin]);
+    concernTips.forEach(function (t) { tips.push(t); });
     list(R.advice).forEach(function (t) { tips.push(t); });
     list(RULES.general).forEach(function (t) { tips.push(t); });
     if (tips.length) {
