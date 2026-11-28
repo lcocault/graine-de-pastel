@@ -1,2 +1,31 @@
-# graine-de-pastel
-Site web d'assistance commerciale pour la boutique Graine de Pastel à Toulouse
+# Repères Graine de Pastel
+
+Site statique (HTML/CSS/JS natifs, sans framework ni serveur) : catalogue, conseiller et routines indicatives autour de la marque Graine de Pastel, réalisé comme support personnel d'apprentissage (CAP Esthétique).
+
+**Site personnel d’information et d’aide à l’apprentissage — non affilié à Graine de Pastel.** Aucun cookie, aucun suivi, aucun formulaire d'envoi.
+
+## Lancer en local
+
+Ouvrir `index.html` dans un navigateur. Option : `python3 -m http.server` puis http://localhost:8000.
+
+## Modifier les données
+
+Tout se trouve dans `data/products.js` :
+- `window.PRODUCTS` : la liste des produits (modèle commenté en tête de fichier). Prix (`price`), lien de fiche (`officialUrl`), date de vérification (`verifiedAt`, format AAAA-MM-JJ) et `informationStatus` (`"vérifié"` ou `"à vérifier"`).
+- `window.SITE_DATA` : date de dernière vérification globale (`lastVerified`) et liens vers les pages de la marque (visage, corps, histoire).
+
+Règles : ne rien inventer ni déduire du nom d'un produit ; laisser `null`, `[]` ou `""` si l'information n'est pas vérifiée. Actifs, bénéfices et description ne s'affichent que pour les produits « vérifié ». Une routine n'apparaît que si le produit est « vérifié » et renseigne `skinTypes` et `routineMoment` (`["matin"]`, `["soir"]`).
+
+## Déployer sur Alwaysdata
+
+Déposer `index.html`, `css/`, `js/` et `data/` dans le répertoire web du compte (par défaut `www/`), par SFTP ou l'explorateur de fichiers, en conservant l'arborescence. Aucune configuration serveur n'est requise.
+
+## Avant publication
+
+1. Ouvrir chaque `officialUrl` et chaque lien « sources » : la page doit exister et correspondre au produit.
+2. Comparer chaque prix avec le site de la marque (prix indicatifs, ils évoluent).
+3. Mettre à jour `verifiedAt` et `SITE_DATA.lastVerified`.
+
+## État des données
+
+Le catalogue est **vide** : aucun produit n'a pu être vérifié lors de la création (le site de la marque n'était pas accessible). Les produits, prix, liens de fiches, pages visage/corps/histoire, date de vérification et routines sont **à compléter**. Les liens « sources » pointent vers l'accueil de la marque en attendant.
