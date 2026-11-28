@@ -45,12 +45,19 @@
       <h2 id="t-cat">Catalogue produits</h2>
       <p class="notice">Prix et disponibilités indicatifs, susceptibles d'évoluer : à vérifier sur le site de la marque.</p>
       <form id="filters" class="panel" novalidate>
+        <p class="hint">Les critères proposés s'adaptent à la zone et à la catégorie choisies.</p>
         <div class="grid">
           <div class="field"><label for="f-q">Rechercher par nom</label><input id="f-q" type="search" autocomplete="off"></div>
-          <div class="field"><label for="f-cat">Catégorie / type de produit</label><select id="f-cat"></select></div>
           <div class="field"><label for="f-zone">Zone</label><select id="f-zone"></select></div>
+          <div class="field"><label for="f-cat">Catégorie / type de produit</label><select id="f-cat"></select></div>
           <div class="field"><label for="f-skin">Type de peau</label><select id="f-skin"></select></div>
           <div class="field"><label for="f-concern">Besoin / préoccupation</label><select id="f-concern"></select></div>
+          <div class="field"><label for="f-texture">Texture</label><select id="f-texture"></select></div>
+          <div class="field"><label for="f-scent">Famille olfactive</label><select id="f-scent"></select></div>
+          <div class="field"><label for="f-conc">Concentration</label><select id="f-conc"></select></div>
+          <div class="field"><label for="f-format">Format</label><select id="f-format"></select></div>
+          <div class="field"><label for="f-audience">Public particulier</label><select id="f-audience" aria-describedby="f-audience-hint"></select><span id="f-audience-hint" class="hint small">Selon les indications de la marque uniquement. Grossesse : demander l’avis d’un professionnel de santé.</span></div>
+          <div class="field check"><input id="f-ff" type="checkbox"><label for="f-ff">Sans parfum uniquement</label></div>
           <div class="field"><label for="f-price">Prix maximum (€)</label><input id="f-price" type="number" min="0" step="0.5" inputmode="decimal"><span id="f-price-err" class="error" role="alert"></span></div>
           <div class="field"><label for="f-sort">Trier par</label>
             <select id="f-sort">
@@ -70,16 +77,18 @@
       <h2 id="t-adv">Conseiller un produit</h2>
       <p class="notice">Suggestions indicatives fondées uniquement sur les données renseignées : ce n'est ni un diagnostic médical ni un diagnostic dermatologique.</p>
       <form id="advisor" class="panel" novalidate>
-        <p class="hint">Tous les choix sont facultatifs.</p>
+        <p class="hint">Tous les choix sont facultatifs. Les critères proposés s'adaptent à la zone et à la catégorie choisies.</p>
         <div class="grid">
-          <div class="field"><label for="a-zone">Zone</label>
-            <select id="a-zone"><option value="">Indifférent</option><option>visage</option><option>corps</option><option>lèvres</option><option>yeux</option><option>hygiène/fragrance</option></select></div>
-          <div class="field"><label for="a-cat">Catégorie / type de produit</label>
-            <select id="a-cat"><option value="">Indifférent</option><option>nettoyant</option><option>tonique</option><option>sérum</option><option>crème</option><option>baume</option><option>soin corps</option><option>parfum</option><option>accessoire</option><option>autre</option></select></div>
-          <div class="field"><label for="a-skin">Type de peau</label>
-            <select id="a-skin"><option value="">Non précisé</option><option>sensible</option><option>normale</option><option>sèche</option><option>sèche/alipidique</option><option>mixte</option><option>grasse</option><option>tendance atopique</option><option>mature</option></select></div>
-          <div class="field"><label for="a-concern">Préoccupation</label>
-            <select id="a-concern"><option value="">Aucune en particulier</option><option>hydratation</option><option>inconfort</option><option>rougeurs</option><option>imperfections</option><option>éclat</option><option>taches</option><option>fermeté/rides</option><option>déshydratation</option><option>sécheresse</option><option>autre</option></select></div>
+          <div class="field"><label for="a-zone">Zone</label><select id="a-zone"></select></div>
+          <div class="field"><label for="a-cat">Catégorie / type de produit</label><select id="a-cat"></select></div>
+          <div class="field"><label for="a-skin">Type de peau</label><select id="a-skin"></select></div>
+          <div class="field"><label for="a-concern">Préoccupation</label><select id="a-concern"></select></div>
+          <div class="field"><label for="a-texture">Texture</label><select id="a-texture"></select></div>
+          <div class="field"><label for="a-scent">Famille olfactive</label><select id="a-scent"></select></div>
+          <div class="field"><label for="a-conc">Concentration</label><select id="a-conc"></select></div>
+          <div class="field"><label for="a-format">Format</label><select id="a-format"></select></div>
+          <div class="field"><label for="a-audience">Public particulier</label><select id="a-audience" aria-describedby="a-audience-hint"></select><span id="a-audience-hint" class="hint small">Selon les indications de la marque uniquement. Grossesse : demander l’avis d’un professionnel de santé.</span></div>
+          <div class="field check"><input id="a-ff" type="checkbox"><label for="a-ff">Sans parfum uniquement</label></div>
           <div class="field"><label for="a-budget">Budget maximum (€)</label><input id="a-budget" type="number" min="0" step="0.5" inputmode="decimal"><span id="a-budget-err" class="error" role="alert"></span></div>
         </div>
         <button type="reset" id="a-reset" class="btn ghost">Réinitialiser</button>

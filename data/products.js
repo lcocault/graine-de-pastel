@@ -11,7 +11,20 @@
  *   zone: "visage",              // visage | corps | lèvres | yeux | hygiène/fragrance | autre
  *   category: "crème",           // nettoyant | tonique | sérum | crème | baume | soin corps | parfum | accessoire | autre
  *   skinTypes: ["sèche"],        // sensible | normale | sèche | sèche/alipidique | mixte | grasse | tendance atopique | mature
- *   concerns: ["hydratation"],   // hydratation | inconfort | rougeurs | imperfections | éclat | taches | fermeté/rides | déshydratation | sécheresse | autre
+ *                                // (sans objet pour lèvres, parfum, accessoire ; voir ZONE_RULES dans js/app.js)
+ *   concerns: ["hydratation"],   // selon la zone :
+ *                                //   visage : hydratation | déshydratation | sécheresse | inconfort | rougeurs | imperfections | éclat | taches | fermeté/rides
+ *                                //   corps : sécheresse | tiraillements | inconfort | fermeté | vergetures | après-soleil | massage
+ *                                //   yeux : cernes | poches | ridules | sensibilité / port de lentilles
+ *                                //   lèvres : sécheresse | gerçures | protection (froid, soleil)
+ *                                //   hygiène/fragrance : sécheresse | tiraillements | inconfort
+ *                                //   toutes zones : autre
+ *   texture: "",                 // huile | baume | crème | lait | gel | fluide | mousse | autre
+ *   fragranceFree: null,         // true = sans parfum, false = parfumé, null = non vérifié
+ *   suitableFor: [],             // "femme enceinte", "enfant" — uniquement si la marque l'indique explicitement
+ *   scentFamily: "",             // parfums : florale | boisée | hespéridée | ambrée | fougère | chyprée | aromatique | gourmande | autre
+ *   concentration: "",           // parfums : extrait de parfum | eau de parfum | eau de toilette | eau de Cologne | brume | autre
+ *   format: "",                  // parfums : vaporisateur | roll-on | solide | miniature | recharge | autre
  *   routineMoment: [],           // ["matin"], ["soir"] ou les deux — seulement si vérifié
  *   price: null,                 // nombre (ex. 24.9) ou null
  *   currency: "EUR",

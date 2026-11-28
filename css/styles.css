@@ -31,6 +31,10 @@ h1{font-size:1.9rem}
 .panel{background:var(--ivory);border:1px solid var(--line);border-radius:.8rem;padding:1rem;margin:1rem 0}
 .grid{display:grid;gap:.8rem;margin-bottom:1rem}
 .field{display:flex;flex-direction:column;gap:.25rem}
+.field[hidden]{display:none}
+.field.check{flex-direction:row;align-items:center;gap:.5rem;align-self:end;padding:.5rem 0}
+.field.check input{width:1.2rem;height:1.2rem;margin:0}
+.hint.small{font-size:.85rem}
 label{font-weight:600}
 input,select{font:inherit;padding:.5rem;border:1px solid #8a9487;border-radius:.4rem;background:#fff;color:var(--text)}
 .error{color:#9b1c1c;font-size:.9rem;min-height:0}

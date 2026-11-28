@@ -14,6 +14,8 @@ Tout se trouve dans `data/products.js` :
 - `window.PRODUCTS` : la liste des produits (modèle commenté en tête de fichier). Prix (`price`), lien de fiche (`officialUrl`), date de vérification (`verifiedAt`, format AAAA-MM-JJ) et `informationStatus` (`"vérifié"` ou `"à vérifier"`).
 - `window.SITE_DATA` : date de dernière vérification globale (`lastVerified`) et liens vers les pages de la marque (visage, corps, histoire).
 
+Critères adaptés à la zone et à la catégorie : la table `ZONE_RULES` en tête de `js/app.js` fixe, pour chaque zone, les types de peau pertinents et les préoccupations proposées. Pour les catégories « parfum » et « accessoire », les critères type de peau, préoccupation, texture et sans parfum sont masqués (`NO_SKIN_CATS`). Famille olfactive, concentration et format n'apparaissent que pour les parfums (ou pour la zone hygiène/fragrance sans catégorie choisie). Un critère masqué est remis à zéro.
+
 Règles : ne rien inventer ni déduire du nom d'un produit ; laisser `null`, `[]` ou `""` si l'information n'est pas vérifiée. Actifs, bénéfices et description ne s'affichent que pour les produits « vérifié ». Une routine n'apparaît que si le produit est « vérifié » et renseigne `skinTypes` et `routineMoment` (`["matin"]`, `["soir"]`).
 
 ## Déployer sur Alwaysdata
