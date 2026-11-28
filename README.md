@@ -14,13 +14,15 @@ Tout se trouve dans `data/products.js` :
 - `window.PRODUCTS` : la liste des produits (modèle commenté en tête de fichier). Prix (`price`), lien de fiche (`officialUrl`), date de vérification (`verifiedAt`, format AAAA-MM-JJ) et `informationStatus` (`"vérifié"` ou `"à vérifier"`).
 - `window.SITE_DATA` : date de dernière vérification globale (`lastVerified`) et liens vers les pages de la marque (visage, corps, histoire).
 
+Routines : `data/routines.js` contient la trame des routines issue des cours CAP Esthétique (visage : matin, soir, compléments ; corps : quotidien, compléments), le besoin retenu par défaut pour chaque type de peau et les conseils à donner. Dans le conseiller, dès qu'une zone, un type de peau ou une préoccupation est choisi, chaque étape est remplie avec le produit du catalogue le mieux adapté selon les indications de la marque (préoccupation, type de peau, moment d'utilisation), avec la raison du choix et d'autres possibilités. La section « Routines » affiche la trame générale.
+
 Critères adaptés à la zone et à la catégorie : la table `ZONE_RULES` en tête de `js/app.js` fixe, pour chaque zone, les types de peau pertinents et les préoccupations proposées. Pour les catégories « parfum » et « accessoire », les critères type de peau, préoccupation, texture et sans parfum sont masqués (`NO_SKIN_CATS`). Famille olfactive, concentration et format n'apparaissent que pour les parfums (ou pour la zone hygiène/fragrance sans catégorie choisie). Un critère masqué est remis à zéro.
 
 Règles : ne rien inventer ni déduire du nom d'un produit ; laisser `null`, `[]` ou `""` si l'information n'est pas vérifiée. Actifs, bénéfices et description ne s'affichent que pour les produits « vérifié ». Une routine n'apparaît que si le produit est « vérifié » et renseigne `skinTypes` et `routineMoment` (`["matin"]`, `["soir"]`).
 
 ## Déployer sur Alwaysdata
 
-Déposer `index.html`, `.htaccess`, `css/`, `js/` et `data/` dans le répertoire web du compte (par défaut `www/`), par SFTP ou l'explorateur de fichiers, en conservant l'arborescence. Aucune autre configuration serveur n'est requise.
+Déposer `index.html`, `.htaccess`, `css/`, `js/` et `data/` (dont `data/routines.js`) dans le répertoire web du compte (par défaut `www/`), par SFTP ou l'explorateur de fichiers, en conservant l'arborescence. Aucune autre configuration serveur n'est requise.
 
 `.htaccess` demande au navigateur de vérifier à chaque visite que le HTML, le CSS, le JS et les données sont à jour (`Cache-Control: no-cache`), pour que les modifications apparaissent sans vider le cache. C'est un fichier caché : activer l'affichage des fichiers cachés dans le client SFTP pour l'envoyer. Vérification après envoi : `curl -I https://<adresse-du-site>/js/app.js` doit afficher `Cache-Control: no-cache`.
 

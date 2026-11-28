@@ -6,7 +6,7 @@
 
   /* Référentiels */
   var ZONES = ["visage", "corps", "lèvres", "yeux", "hygiène/fragrance", "autre"];
-  var CATS = ["nettoyant", "tonique", "sérum", "crème", "baume", "masque/gommage", "soin corps", "parfum", "accessoire", "autre"];
+  var CATS = ["démaquillant", "nettoyant", "tonique", "sérum", "crème", "baume", "masque/gommage", "soin corps", "parfum", "accessoire", "autre"];
   var SKINS = ["sensible", "normale", "sèche", "sèche/alipidique", "mixte", "grasse", "tendance atopique", "mature"];
   var TEXTURES = ["huile", "baume", "crème", "lait", "gel", "fluide", "mousse", "autre"];
   var SCENTS = ["florale", "boisée", "hespéridée", "ambrée", "fougère", "chyprée", "aromatique", "gourmande", "autre"];
@@ -277,6 +277,7 @@
   var abudget = $("a-budget");
 
   function renderAdvisor() {
+    renderRoutine();
     var box = $("adv-results");
     box.innerHTML = "";
     var budget = parseBudget(abudget, $("a-budget-err"));
@@ -320,30 +321,155 @@
   }
   bindForm("advisor", a, renderAdvisor, "a-budget-err");
 
-  /* Routines : uniquement produits vérifiés avec moment d'utilisation renseigné */
-  function renderRoutines() {
+  /* Routine proposée : trame des cours CAP (data/routines.js) remplie avec les produits du catalogue */
+  var RULES = window.ROUTINE_RULES || null;
+  var KNOWN_SKINS = [];
+  PRODUCTS.forEach(function (p) { list(p.skinTypes).forEach(function (s) { if (KNOWN_SKINS.indexOf(s) === -1) KNOWN_SKINS.push(s); }); });
+  function skinKeys(s) { return !s ? [] : s === "sèche/alipidique" ? ["sèche/alipidique", "sèche"] : [s]; }
+  function byPrice(x, y) {
+    var px = hasPrice(x.p) ? x.p.price : Infinity, py = hasPrice(y.p) ? y.p.price : Infinity;
+    return px - py || String(x.p.name).localeCompare(String(y.p.name), "fr");
+  }
+
+  /* Produits candidats pour une étape, du plus adapté au moins adapté. */
+  function candidates(sel, prof) {
+    var keys = skinKeys(prof.skin);
+    /* On n'écarte un produit pour son type de peau que si la marque classe ce type de peau. */
+    var known = keys.some(function (k) { return KNOWN_SKINS.indexOf(k) !== -1; });
+    return PRODUCTS.filter(function (p) {
+      if (sel.zone && sel.zone.indexOf(p.zone) === -1) return false;
+      if (sel.category && sel.category.indexOf(p.category) === -1) return false;
+      if ((p.area || "") !== (sel.area || "")) return false;
+      if (prof.fragranceFree && p.fragranceFree === false) return false;
+      var m = list(p.routineMoment);
+      if (sel.moment && m.length && m.indexOf(sel.moment) === -1) return false;
+      if (known && list(p.skinTypes).length && !keys.some(function (k) { return p.skinTypes.indexOf(k) !== -1; })) return false;
+      return true;
+    }).map(function (p) {
+      var skinOk = keys.some(function (k) { return list(p.skinTypes).indexOf(k) !== -1; });
+      var conc = sel.concerns ? prof.concerns.filter(function (c) { return list(p.concerns).indexOf(c) !== -1; }) : [];
+      var score = conc.length * 3 + (skinOk ? 2 : 0);
+      var momentOk = !!sel.moment && list(p.routineMoment).indexOf(sel.moment) !== -1;
+      if (momentOk && score > 0) score += 4;
+      if (sel.prefer) Object.keys(sel.prefer).forEach(function (f) { if (sel.prefer[f].indexOf(p[f]) !== -1) score += 1; });
+      return { p: p, score: score, skinOk: skinOk, conc: conc, momentOk: momentOk };
+    }).sort(function (x, y) { return y.score - x.score || byPrice(x, y); });
+  }
+
+  function productLink(p) {
+    var url = safeUrl(p.officialUrl);
+    if (!url) return el("span", p.name);
+    var l = el("a", p.name);
+    l.href = url; l.target = "_blank"; l.rel = "noopener noreferrer";
+    l.setAttribute("aria-label", p.name + " (fiche sur le site officiel, nouvel onglet)");
+    return l;
+  }
+
+  function renderRoutine() {
+    var box = $("adv-routine");
+    box.innerHTML = "";
+    if (!RULES) return;
+    var zone = a.zone.value, skin = a.skin.value, concern = a.concern.value;
+    if (!zone && !skin && !concern) return;
+    if (NO_SKIN_CATS.indexOf(a.cat.value) !== -1) return;
+    var kind = zone === "corps" || zone === "hygiène/fragrance" ? "corps" : "visage";
+    var R = RULES[kind];
+    if (!R) return;
+    var byDefault = !concern;
+    var prof = {
+      skin: skin,
+      concerns: concern ? [concern] : list((RULES.defaultConcerns || {})[skin]),
+      fragranceFree: a.ff.checked
+    };
+
+    var sec = el("div", null, "panel routine");
+    sec.appendChild(el("h3", "Routine proposée : " + R.title.toLowerCase() + (skin ? ", peau " + skin : "")));
+    var basis = "Trame du cours CAP, remplie avec les produits dont la marque indique le type de peau ou la préoccupation.";
+    if (prof.concerns.length) basis += (byDefault ? " Besoin retenu par défaut pour ce type de peau : " : " Préoccupation : ") + prof.concerns.join(", ") + ".";
+    sec.appendChild(el("p", basis, "hint"));
+    if (a.audience.value) {
+      sec.appendChild(el("p", "Public « " + a.audience.value + " » : la marque ne donne pas d'indication sur ces produits pour ce public. Demander l'avis d'un professionnel de santé avant de proposer cette routine.", "notice strong"));
+    }
+
+    var chosen = {};
+    var grid = el("div", null, "moments");
+    R.moments.forEach(function (m) {
+      var col = el("div", null, "moment");
+      col.appendChild(el("h4", m.name));
+      var ol = el("ol");
+      m.steps.forEach(function (step) {
+        var li = el("li");
+        var head = el("p", null, "step");
+        head.appendChild(el("strong", step.label));
+        if (step.optional) head.appendChild(document.createTextNode(" (" + step.optional + ")"));
+        li.appendChild(head);
+        var c = step.select ? candidates(step.select, prof) : [];
+        if (!c.length) {
+          li.appendChild(el("p", step.missing || "Aucun produit de la gamme relevée ne convient à ces critères pour cette étape.", "step-missing"));
+          ol.appendChild(li);
+          return;
+        }
+        var best = c[0];
+        chosen[best.p.id || best.p.name] = best.p;
+        var prod = el("p", null, "step-product");
+        prod.appendChild(productLink(best.p));
+        prod.appendChild(document.createTextNode(" — " + fmtPrice(best.p)));
+        li.appendChild(prod);
+        var why = [];
+        if (best.skinOk) why.push("indiqué par la marque pour la peau " + skin);
+        if (best.conc.length) why.push("préoccupation « " + best.conc.join(" », « ") + " »");
+        if (best.momentOk) why.push("soin du " + step.select.moment);
+        li.appendChild(el("p", why.length
+          ? "Pourquoi : " + why.join(", ") + "."
+          : "Pas d'indication particulière de la marque pour ces critères : choix à valider avec la cliente.", "step-why"));
+        if (c.length > 1) li.appendChild(el("p", "Autres possibilités : " + c.slice(1, 3).map(function (x) { return x.p.name; }).join(", ") + ".", "step-alt"));
+        ol.appendChild(li);
+      });
+      col.appendChild(ol);
+      grid.appendChild(col);
+    });
+    sec.appendChild(grid);
+
+    var total = 0, n = 0;
+    Object.keys(chosen).forEach(function (k) { if (hasPrice(chosen[k])) { total += chosen[k].price; n++; } });
+    if (n) sec.appendChild(el("p", "Coût des " + n + " produits proposés : " + total.toFixed(2).replace(".", ",") + " € (prix indicatifs, chaque produit compté une fois ; les étapes facultatives sont incluses).", "count"));
+
+    var tips = [];
+    var advice = kind === "visage" ? RULES.skinAdvice : R.skinAdvice;
+    if (skin && advice && advice[skin]) tips.push(advice[skin]);
+    list(R.advice).forEach(function (t) { tips.push(t); });
+    list(RULES.general).forEach(function (t) { tips.push(t); });
+    if (tips.length) {
+      sec.appendChild(el("h4", "Conseils à donner"));
+      var ul = el("ul");
+      tips.forEach(function (t) { ul.appendChild(el("li", t)); });
+      sec.appendChild(ul);
+    }
+    box.appendChild(sec);
+  }
+
+  /* Section « Routines » : trame générale des cours, sans produits */
+  function renderTrame() {
     var box = $("routine-list");
     box.innerHTML = "";
-    var order = CATS.slice();
-    var any = false;
-    SKINS.forEach(function (skin) {
-      var prods = PRODUCTS.filter(function (p) { return isVerified(p) && list(p.skinTypes).indexOf(skin) !== -1 && list(p.routineMoment).length; });
-      if (!prods.length) return;
-      any = true;
+    if (!RULES) return;
+    ["visage", "corps"].forEach(function (kind) {
+      var R = RULES[kind];
+      if (!R) return;
       var sec = el("div", null, "panel");
-      sec.appendChild(el("h3", "Peau " + skin));
-      ["matin", "soir"].forEach(function (m) {
-        var ps = prods.filter(function (p) { return p.routineMoment.indexOf(m) !== -1; })
-          .sort(function (x, y) { return order.indexOf(x.category) - order.indexOf(y.category); });
-        if (!ps.length) return;
-        sec.appendChild(el("h4", m.charAt(0).toUpperCase() + m.slice(1)));
+      sec.appendChild(el("h3", R.title));
+      var grid = el("div", null, "moments");
+      R.moments.forEach(function (m) {
+        var col = el("div", null, "moment");
+        col.appendChild(el("h4", m.name));
         var ol = el("ol");
-        ps.forEach(function (p) { ol.appendChild(el("li", p.name + (p.category ? " (" + p.category + ")" : ""))); });
-        sec.appendChild(ol);
+        m.steps.forEach(function (s) { ol.appendChild(el("li", s.label + (s.optional ? " (" + s.optional + ")" : ""))); });
+        col.appendChild(ol);
+        grid.appendChild(col);
       });
+      sec.appendChild(grid);
       box.appendChild(sec);
     });
-    if (!any) box.appendChild(emptyState("Aucune routine n'est proposée pour l'instant : elles nécessitent des produits vérifiés avec type de peau et moment d'utilisation renseignés."));
   }
 
   /* À propos */
@@ -368,5 +494,5 @@
 
   renderCatalogue();
   renderAdvisor();
-  renderRoutines();
+  renderTrame();
 })();
