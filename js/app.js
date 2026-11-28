@@ -139,16 +139,30 @@
     show(F.conc, c.perfume);
     show(F.format, c.perfume);
   }
+  /* Nombre de critères renseignés, affiché dans le titre du formulaire repliable. */
+  function updateBadge(form) {
+    var badge = form.querySelector(".badge");
+    if (!badge) return;
+    var n = 0;
+    Array.prototype.forEach.call(form.querySelectorAll("input, select"), function (c) {
+      if (c.hasAttribute("data-nocount")) return;
+      var f = c.closest(".field");
+      if (f && f.hidden) return;
+      if (c.type === "checkbox" ? c.checked : c.value.trim() !== "") n++;
+    });
+    badge.textContent = n ? n + " critère" + (n > 1 ? "s" : "") : "";
+  }
   function bindForm(id, F, render, errId) {
     var form = $(id);
     function onEdit(e) {
       if (e.target === F.zone || e.target === F.cat) applyContext(F);
       render();
+      updateBadge(form);
     }
     form.addEventListener("input", onEdit);
     form.addEventListener("change", onEdit);
     form.addEventListener("reset", function () {
-      setTimeout(function () { $(errId).textContent = ""; applyContext(F); render(); }, 0);
+      setTimeout(function () { $(errId).textContent = ""; applyContext(F); render(); updateBadge(form); }, 0);
     });
     form.addEventListener("submit", function (e) { e.preventDefault(); });
   }
@@ -208,6 +222,10 @@
     c.appendChild(el("p", fmtPrice(p) + (hasPrice(p) ? " (indicatif)" : ""), "price"));
     if (isVerified(p)) {
       if (list(p.activeIngredients).length) c.appendChild(el("p", "Actifs : " + p.activeIngredients.join(", ")));
+      var sn = p.scentNotes || {};
+      [["top", "Notes de tête"], ["heart", "Notes de cœur"], ["base", "Notes de fond"]].forEach(function (x) {
+        if (list(sn[x[0]]).length) c.appendChild(el("p", x[1] + " : " + sn[x[0]].join(", "), "notes"));
+      });
       if (list(p.benefits).length) c.appendChild(el("p", "Bénéfices : " + p.benefits.join(", ")));
       if (p.fragranceFree === true) c.appendChild(el("p", "Sans parfum"));
       if (list(p.suitableFor).length) c.appendChild(el("p", "Indiqué par la marque pour : " + p.suitableFor.join(", ")));
@@ -338,7 +356,22 @@
       box.appendChild(card(s.p, why));
     });
   }
-  bindForm("advisor", a, renderAdvisor, "a-budget-err");
+  /* Onglets « Produits » / « Routine proposée » sous le formulaire du conseiller. */
+  var advTab = "results";
+  function updateAdvTabs() {
+    var hasRoutine = !!$("adv-routine").firstChild;
+    var showRoutine = hasRoutine && advTab === "routine";
+    $("adv-tabs").hidden = !hasRoutine;
+    $("adv-results").hidden = showRoutine;
+    $("adv-routine").hidden = !showRoutine;
+    $("tab-results").setAttribute("aria-pressed", String(!showRoutine));
+    $("tab-routine").setAttribute("aria-pressed", String(showRoutine));
+    $("tab-results").textContent = "Produits (" + $("adv-results").querySelectorAll(".card").length + ")";
+  }
+  function renderAdvisorView() { renderAdvisor(); updateAdvTabs(); }
+  $("tab-results").addEventListener("click", function () { advTab = "results"; updateAdvTabs(); });
+  $("tab-routine").addEventListener("click", function () { advTab = "routine"; updateAdvTabs(); });
+  bindForm("advisor", a, renderAdvisorView, "a-budget-err");
 
   /* Routine proposée : trame des cours CAP (data/routines.js) remplie avec les produits du catalogue */
   var RULES = window.ROUTINE_RULES || null;
@@ -541,19 +574,32 @@
     if (u) $(x[1]).href = u;
   });
 
-  /* Menu mobile */
-  var btn = $("menu-btn"), menu = $("menu");
-  function setMenu(open) {
-    menu.classList.toggle("open", open);
-    btn.setAttribute("aria-expanded", String(open));
+  /* Navigation par vues : une seule section affichée à la fois (#accueil, #catalogue, …). */
+  var VIEWS = ["accueil", "catalogue", "conseiller", "routines", "apropos"];
+  var BASE_TITLE = document.title, current = null;
+  function showView(id, focus) {
+    current = id;
+    VIEWS.forEach(function (v) { $(v).hidden = v !== id; });
+    Array.prototype.forEach.call(document.querySelectorAll("#menu a"), function (l) {
+      if (l.getAttribute("href") === "#" + id) l.setAttribute("aria-current", "page");
+      else l.removeAttribute("aria-current");
+    });
+    var h = $(id).querySelector("h1, h2");
+    document.title = (id === "accueil" || !h ? "" : h.textContent + " — ") + BASE_TITLE;
+    window.scrollTo(0, 0);
+    if (focus && h) h.focus({ preventScroll: true });
   }
-  btn.addEventListener("click", function () { setMenu(!menu.classList.contains("open")); });
-  menu.addEventListener("click", function (e) { if (e.target.tagName === "A") setMenu(false); });
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape" && menu.classList.contains("open")) { setMenu(false); btn.focus(); }
-  });
+  function route(focus) {
+    var id = location.hash.slice(1);
+    if (VIEWS.indexOf(id) !== -1) showView(id, focus);
+    else if (!current) showView("accueil", false);
+  }
+  window.addEventListener("hashchange", function () { route(true); });
+  route(false);
+  /* Filtres du catalogue ouverts d'emblée sur grand écran seulement. */
+  if (window.matchMedia && window.matchMedia("(min-width: 48rem)").matches) $("f-details").open = true;
 
   renderCatalogue();
-  renderAdvisor();
+  renderAdvisorView();
   renderTrame();
 })();

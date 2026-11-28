@@ -4,6 +4,8 @@ Site statique (HTML/CSS/JS natifs, sans framework ni serveur) : catalogue, conse
 
 **Site personnel d’information et d’aide à l’apprentissage — non affilié à Graine de Pastel.** Aucun cookie, aucun suivi, aucun formulaire d'envoi.
 
+Navigation : une seule section est affichée à la fois (`#accueil`, `#catalogue`, `#conseiller`, `#routines`, `#apropos`), avec une barre d'onglets fixée en bas de l'écran sur téléphone. Les formulaires se replient et indiquent le nombre de critères renseignés ; le conseiller sépare « Produits » et « Routine proposée » en deux onglets.
+
 ## Lancer en local
 
 Ouvrir `index.html` dans un navigateur. Option : `python3 -m http.server` puis http://localhost:8000.
