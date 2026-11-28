@@ -1,0 +1,9 @@
+# Cache navigateur : le HTML, le CSS, le JS et les données produits (data/products.js)
+# évoluent souvent. "no-cache" n'interdit pas le cache : le navigateur garde sa copie
+# mais redemande au serveur à chaque visite si elle est à jour. S'il n'y a rien de nouveau,
+# le serveur répond « 304 Non modifié », sans renvoyer le fichier : c'est rapide et toujours à jour.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html?|css|js|json)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

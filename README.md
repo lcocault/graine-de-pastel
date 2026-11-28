@@ -20,7 +20,9 @@ Règles : ne rien inventer ni déduire du nom d'un produit ; laisser `null`, `[]
 
 ## Déployer sur Alwaysdata
 
-Déposer `index.html`, `css/`, `js/` et `data/` dans le répertoire web du compte (par défaut `www/`), par SFTP ou l'explorateur de fichiers, en conservant l'arborescence. Aucune configuration serveur n'est requise.
+Déposer `index.html`, `.htaccess`, `css/`, `js/` et `data/` dans le répertoire web du compte (par défaut `www/`), par SFTP ou l'explorateur de fichiers, en conservant l'arborescence. Aucune autre configuration serveur n'est requise.
+
+`.htaccess` demande au navigateur de vérifier à chaque visite que le HTML, le CSS, le JS et les données sont à jour (`Cache-Control: no-cache`), pour que les modifications apparaissent sans vider le cache. C'est un fichier caché : activer l'affichage des fichiers cachés dans le client SFTP pour l'envoyer. Vérification après envoi : `curl -I https://<adresse-du-site>/js/app.js` doit afficher `Cache-Control: no-cache`.
 
 ## Avant publication
 
