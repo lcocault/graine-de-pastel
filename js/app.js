@@ -472,6 +472,9 @@
         prod.appendChild(productLink(best.p));
         prod.appendChild(document.createTextNode(" — " + fmtPrice(best.p)));
         li.appendChild(prod);
+        if (isVerified(best.p) && list(best.p.activeIngredients).length) {
+          li.appendChild(el("p", "Actifs : " + best.p.activeIngredients.join(", "), "step-actives"));
+        }
         var why = [];
         if (best.skinOk) why.push("indiqué par la marque pour la peau " + skin);
         if (best.conc.length) why.push("préoccupation « " + best.conc.join(" », « ") + " »");

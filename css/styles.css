@@ -53,6 +53,7 @@ input,select{font:inherit;padding:.5rem;border:1px solid #8a9487;border-radius:.
 .moment li p{margin:.1rem 0}
 .step-why,.step-alt{font-size:.88rem;color:#4d5a50}
 .step-missing{font-size:.9rem;font-style:italic}
+.step-actives{font-size:.88rem}
 .moment li.step-focus{border-left:3px solid var(--mauve);padding-left:.5rem;margin-left:-.5rem}
 .step-focus-note{font-size:.88rem;color:var(--mauve)}
 .objectives{list-style:none;padding:0;margin:.5rem 0 1rem}
