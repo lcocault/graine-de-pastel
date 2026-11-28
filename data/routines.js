@@ -9,11 +9,12 @@
  *   zone, category           : valeurs acceptées (voir data/products.js) ;
  *   area                     : sous-zone du produit ("mains", "pieds" ; absent = aucune) ;
  *   adapterALaPreoccupation  : true = choisir le produit selon la préoccupation de la cliente
- *                              (celle du conseiller, sinon le besoin par défaut de son type de peau) ;
+ *                              (celle du conseiller, sinon les besoins par défaut de son type et de son état de peau) ;
  *   moment                   : "matin" ou "soir" (écarte les produits réservés à l'autre moment) ;
  *   prefer                   : { champ: [valeurs] } donne un léger avantage (ex. texture).
  * Le site choisit le produit le mieux noté : préoccupation indiquée par la marque (+3 chacune),
- * type de peau indiqué par la marque (+2), produit dédié au moment (+4 s'il est déjà pertinent), préférence (+1).
+ * type de peau indiqué par la marque (+2), état de peau indiqué par la marque (+2),
+ * produit dédié au moment (+4 s'il est déjà pertinent), préférence (+1).
  * À égalité, le moins cher. Une étape sans "select" affiche seulement le texte "missing".
  */
 window.ROUTINE_RULES = {
@@ -75,17 +76,20 @@ window.ROUTINE_RULES = {
       "Compléter le lavage par un soin du corps si la cliente en ressent le besoin.",
       "En cas de lavages des mains fréquents, compléter par une crème pour les mains."
     ],
-    /* Conseils corps par type de peau. */
-    skinAdvice: {
-      "sèche": "Peau sèche : produit lavant doux (crème de douche, savon surgras), douche tiède et courte, bien sécher la peau, puis soin nourrissant.",
-      "sèche/alipidique": "Peau sèche alipidique : éviter savons et détergents décapants ; privilégier un produit lavant doux puis un soin relipidant.",
+    /* Conseils corps par type et par état de peau. */
+    typeAdvice: {
+      "sèche alipidique": "Peau sèche alipidique : éviter savons et détergents décapants ; produit lavant doux (crème de douche, savon surgras), douche tiède et courte, bien sécher la peau, puis soin nourrissant ou relipidant."
+    },
+    stateAdvice: {
+      "déshydratée": "Peau déshydratée : limiter les contacts répétés avec l'eau et les savons ; appliquer un soin hydratant après la douche.",
       "sensible": "Peau sensible : formules douces, vérifier les intolérances connues ; gommage seulement selon la tolérance.",
+      "atone": "Peau atone : appliquer le soin en massant pour redonner du tonus ; éviter les bains chauds et trop longs et les crèmes trop grasses appliquées trop souvent.",
       "tendance atopique": "Peau à tendance atopique : soins relipidants pour restaurer la barrière cutanée. En cas d'eczéma, de poussée ou de doute, demander l'avis d'un professionnel de santé."
     }
   },
 
   /*
-   * Règles propres à chaque préoccupation (celle choisie, ou le besoin par défaut du type de peau) :
+   * Règles propres à chaque préoccupation (celle choisie, ou les besoins par défaut du type et de l'état de peau) :
    *   objective : objectif de soin affiché en tête de routine ;
    *   emphasize : { id d'étape: texte } met l'étape en avant avec ce conseil ;
    *   add       : étapes ajoutées { moment, routine ("visage" ou "corps", absent = les deux), step } ;
@@ -267,28 +271,37 @@ window.ROUTINE_RULES = {
     }
   },
 
-  /* Besoin retenu par défaut quand aucune préoccupation n'est choisie (cours : « Les types et états de peaux »). */
+  /* Besoins retenus par défaut quand aucune préoccupation n'est choisie (cours « Les types et états de peaux »).
+     Ceux du type et de l'état de peau s'additionnent ; seuls ceux qui existent pour la routine (visage ou corps) sont gardés. */
   defaultConcerns: {
     "normale": ["hydratation"],
-    "sèche": ["hydratation", "réparation"],
-    "sèche/alipidique": ["réparation", "hydratation"],
+    "sèche alipidique": ["sécheresse", "réparation"],
     "mixte": ["imperfections"],
     "grasse": ["imperfections"],
-    "sensible": ["réparation"],
-    "tendance atopique": ["réparation"],
-    "mature": ["fermeté/rides", "éclat"]
+    "déshydratée": ["déshydratation", "hydratation"],
+    "sensible": ["inconfort", "réparation"],
+    "ridée": ["fermeté/rides"],
+    "atone": ["fermeté/rides", "fermeté"],
+    "mature / sénescente": ["fermeté/rides", "éclat", "fermeté"],
+    "tendance atopique": ["réparation"]
   },
 
   /* Conseils visage par type de peau (cours CAP, reformulés). */
-  skinAdvice: {
-    "normale": "Peau équilibrée : entretenir l'hydratation et protéger. Gommage et masque adaptés une fois par semaine.",
-    "sèche": "Nourrir et hydrater. Nettoyage doux, sans savon ni lotion alcoolisée ; bien sécher la peau après le lavage ; masque crème une fois par semaine ; protection solaire indispensable.",
-    "sèche/alipidique": "Reconstituer le film hydrolipidique : nettoyant doux (lait ou crème), lotion sans alcool, soin de nuit riche (éventuellement en cure, 3 soirs par semaine), masque crème qui ne sèche pas. Éviter savons, détergents, masques terreux et lotions alcoolisées.",
-    "mixte": "Rééquilibrer : zone T plus grasse, joues normales à sèches. Adapter les soins à chaque zone, par exemple un masque purifiant sur la zone T seulement.",
-    "grasse": "Réguler le sébum sans décaper : nettoyer matin et soir avec un produit doux, gommage non abrasif s'il n'y a pas d'acné, masque purifiant (argile, kaolin), crème légère. En cas d'acné importante, orienter vers un dermatologue.",
-    "sensible": "Apaiser, protéger et restaurer la barrière cutanée. Privilégier des formules douces ; gommage seulement selon la tolérance.",
-    "tendance atopique": "Restaurer la barrière cutanée avec des soins relipidants. En cas d'eczéma, de poussée ou de doute, demander l'avis d'un professionnel de santé.",
-    "mature": "Repulper, nourrir et redonner du tonus ; la peau mature est souvent sèche aussi."
+  typeAdvice: {
+    "normale": "Peau normale : peau équilibrée, à entretenir en l'hydratant et en la protégeant. Gommage et masque adaptés une fois par semaine.",
+    "sèche alipidique": "Peau sèche alipidique : nourrir et reconstituer le film hydrolipidique. Nettoyant doux (lait ou crème), lotion sans alcool, soin de nuit riche (éventuellement en cure, 3 soirs par semaine), masque crème qui ne sèche pas. Éviter savons, détergents, masques terreux et lotions alcoolisées ; bien sécher la peau ; protection solaire indispensable.",
+    "mixte": "Peau mixte : rééquilibrer ; zone T plus grasse, joues normales à sèches. Adapter les soins à chaque zone, par exemple un masque purifiant sur la zone T seulement.",
+    "grasse": "Peau grasse (séborrhéique) : réguler le sébum sans décaper. Nettoyer matin et soir avec un produit doux, gommage non abrasif s'il n'y a pas d'acné, masque purifiant (argile, kaolin), crème légère. En cas d'acné importante, orienter vers un dermatologue."
+  },
+
+  /* Conseils visage par état de peau (cours CAP, reformulés). */
+  stateAdvice: {
+    "déshydratée": "Peau déshydratée : état passager, possible sur tous les types de peau, même grasse. Reconstituer le film hydrolipidique, rétablir les facteurs naturels d'hydratation et ralentir l'évaporation de l'eau ; limiter froid, vent, savons, climatisation et excès de soleil.",
+    "sensible": "Peau sensible ou réactive : calmer, apaiser, protéger et restaurer la barrière hydrolipidique. Repérer les facteurs déclenchants (alimentation, stress, froid, écarts de température, cosmétiques) ; formules douces, gommage seulement selon la tolérance. Ne pas confondre avec une allergie.",
+    "ridée": "Peau ridée : repulper les rides et ridules et améliorer les échanges cellulaires ; protéger du soleil, principale cause externe.",
+    "atone": "Peau atone : redonner du tonus, améliorer les échanges cellulaires, redonner et maintenir l'élasticité. Éviter les bains chauds et trop longs et les crèmes trop grasses appliquées trop souvent.",
+    "mature / sénescente": "Peau mature ou sénescente (ridée et atone) : redonner du tonus, repulper, améliorer les échanges cellulaires et nourrir ; souvent associée à une peau sèche. Limiter le soleil et l'alcool.",
+    "tendance atopique": "Peau à tendance atopique : restaurer la barrière cutanée avec des soins relipidants. En cas d'eczéma, de poussée ou de doute, demander l'avis d'un professionnel de santé."
   },
 
   /* Règles de conseil communes (cours « Vente – Produits de soin visage » § 8 et « Vente – Produits d'hygiène » § 7). */

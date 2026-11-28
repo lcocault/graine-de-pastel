@@ -7,41 +7,48 @@
   /* Référentiels */
   var ZONES = ["visage", "corps", "lèvres", "yeux", "hygiène/fragrance", "autre"];
   var CATS = ["démaquillant", "nettoyant", "tonique", "sérum", "crème", "baume", "masque/gommage", "soin corps", "parfum", "accessoire", "autre"];
-  var SKINS = ["sensible", "normale", "sèche", "sèche/alipidique", "mixte", "grasse", "tendance atopique", "mature"];
+  /* Types et états de peau : cours CAP « Les types et états de peaux » ; « tendance atopique » : classement de la marque. */
+  var SKINS = ["normale", "sèche alipidique", "mixte", "grasse"];
+  var STATES = ["déshydratée", "sensible", "ridée", "atone", "mature / sénescente", "tendance atopique"];
   var TEXTURES = ["huile", "baume", "crème", "lait", "gel", "fluide", "mousse", "autre"];
   var SCENTS = ["florale", "boisée", "hespéridée", "ambrée", "fougère", "chyprée", "aromatique", "gourmande", "autre"];
   var CONCENTRATIONS = ["extrait de parfum", "eau de parfum", "eau de toilette", "eau de Cologne", "brume", "autre"];
   var FORMATS = ["vaporisateur", "roll-on", "solide", "miniature", "recharge", "autre"];
   var AUDIENCES = ["femme enceinte", "enfant"];
 
-  /* Catégories pour lesquelles type de peau, préoccupation, texture et « sans parfum » n'ont pas de sens. */
+  /* Catégories pour lesquelles type et état de peau, préoccupation, texture et « sans parfum » n'ont pas de sens. */
   var NO_SKIN_CATS = ["parfum", "accessoire"];
 
   /* Critères propres à chaque zone.
-     skins : types de peau pertinents ([] = critère masqué).
+     skins, states : types et états de peau pertinents ([] = critère masqué).
      concerns : préoccupations proposées (null = toutes). */
   var ZONE_RULES = {
     "visage": {
       skins: SKINS,
+      states: STATES,
       concerns: ["hydratation", "déshydratation", "sécheresse", "inconfort", "rougeurs", "imperfections", "éclat", "taches", "fermeté/rides", "réparation", "autre"]
     },
     "corps": {
-      skins: ["sensible", "normale", "sèche", "sèche/alipidique", "tendance atopique"],
+      skins: ["normale", "sèche alipidique"],
+      states: ["déshydratée", "sensible", "atone", "tendance atopique"],
       concerns: ["hydratation", "sécheresse", "tiraillements", "inconfort", "réparation", "fermeté", "vergetures", "après-soleil", "massage", "autre"]
     },
     "yeux": {
-      skins: ["sensible"],
+      skins: [],
+      states: ["sensible", "ridée"],
       concerns: ["cernes", "poches", "ridules", "sensibilité / port de lentilles", "autre"]
     },
     "lèvres": {
       skins: [],
+      states: [],
       concerns: ["sécheresse", "gerçures", "protection (froid, soleil)", "autre"]
     },
     "hygiène/fragrance": {
-      skins: ["sensible", "normale", "sèche", "tendance atopique"],
+      skins: ["normale", "sèche alipidique"],
+      states: ["sensible", "tendance atopique"],
       concerns: ["sécheresse", "tiraillements", "inconfort", "autre"]
     },
-    "autre": { skins: SKINS, concerns: null }
+    "autre": { skins: SKINS, states: STATES, concerns: null }
   };
 
   /* Toutes les préoccupations, sans doublon, « autre » en dernier. */
@@ -61,6 +68,7 @@
     var skinCat = NO_SKIN_CATS.indexOf(cat) === -1;
     return {
       skins: skinCat ? (rule.skins || SKINS) : [],
+      states: skinCat ? (rule.states || STATES) : [],
       concerns: skinCat ? (rule.concerns || CONCERNS) : [],
       texture: skinCat,
       fragranceFree: skinCat,
@@ -116,7 +124,7 @@
   }
 
   /* Formulaires (catalogue et conseiller partagent les mêmes critères) */
-  var FIELDS = ["zone", "cat", "skin", "concern", "texture", "scent", "conc", "format", "audience", "ff"];
+  var FIELDS = ["zone", "cat", "skin", "state", "concern", "texture", "scent", "conc", "format", "audience", "ff"];
   var SOURCES = { zone: ZONES, cat: CATS, texture: TEXTURES, scent: SCENTS, conc: CONCENTRATIONS, format: FORMATS, audience: AUDIENCES };
 
   function setupForm(prefix, labels) {
@@ -129,8 +137,10 @@
   function applyContext(F) {
     var c = context(F.zone.value, F.cat.value);
     refill(F.skin, F.labels.skin, c.skins);
+    refill(F.state, F.labels.state, c.states);
     refill(F.concern, F.labels.concern, c.concerns);
     show(F.skin, c.skins.length > 0);
+    show(F.state, c.states.length > 0);
     show(F.concern, c.concerns.length > 0);
     show(F.texture, c.texture);
     show(F.ff, c.fragranceFree);
@@ -179,7 +189,7 @@
       return [function (p) { return p[field] === v; },
         function (p) { return p[field] ? what + " différente (" + p[field] + ")" : what + " non renseignée"; }];
     }
-    var z = F.zone.value, k = F.cat.value, s = F.skin.value, cn = F.concern.value, t = F.texture.value,
+    var z = F.zone.value, k = F.cat.value, s = F.skin.value, st = F.state.value, cn = F.concern.value, t = F.texture.value,
       au = F.audience.value, sc = F.scent.value, co = F.conc.value, fo = F.format.value;
     var r;
 
@@ -187,6 +197,9 @@
     add(k, "type « " + k + " »", function (p) { return p.category === k; }, "type de produit différent");
     add(s, "peau « " + s + " »", function (p) { return list(p.skinTypes).indexOf(s) !== -1; }, function (p) {
       return context(p.zone, p.category).skins.indexOf(s) === -1 ? "type de peau sans objet pour ce produit" : "type de peau non indiqué dans les données";
+    });
+    add(st, "état « " + st + " »", function (p) { return list(p.skinStates).indexOf(st) !== -1; }, function (p) {
+      return context(p.zone, p.category).states.indexOf(st) === -1 ? "état de peau sans objet pour ce produit" : "état de peau non indiqué dans les données";
     });
     add(cn, "préoccupation « " + cn + " »", function (p) { return list(p.concerns).indexOf(cn) !== -1; }, function (p) {
       return context(p.zone, p.category).concerns.indexOf(cn) === -1 ? "préoccupation sans objet pour ce produit" : "préoccupation non indiquée dans les données";
@@ -254,7 +267,7 @@
 
   /* Catalogue : filtres stricts */
   var f = setupForm("f", {
-    zone: "Toutes", cat: "Toutes", skin: "Tous", concern: "Toutes", texture: "Toutes",
+    zone: "Toutes", cat: "Toutes", skin: "Tous", state: "Tous", concern: "Toutes", texture: "Toutes",
     scent: "Toutes", conc: "Toutes", format: "Tous", audience: "Tous publics"
   });
   var fq = $("f-q"), fprice = $("f-price"), fsort = $("f-sort");
@@ -292,7 +305,7 @@
 
   /* Conseiller : classement par nombre de critères satisfaits, avec explication */
   var a = setupForm("a", {
-    zone: "Indifférent", cat: "Indifférent", skin: "Non précisé", concern: "Aucune en particulier", texture: "Indifférente",
+    zone: "Indifférent", cat: "Indifférent", skin: "Non précisé", state: "Non précisé", concern: "Aucune en particulier", texture: "Indifférente",
     scent: "Indifférente", conc: "Indifférente", format: "Indifférent", audience: "Indifférent"
   });
   var abudget = $("a-budget");
@@ -377,7 +390,7 @@
   var RULES = window.ROUTINE_RULES || null;
   var KNOWN_SKINS = [];
   PRODUCTS.forEach(function (p) { list(p.skinTypes).forEach(function (s) { if (KNOWN_SKINS.indexOf(s) === -1) KNOWN_SKINS.push(s); }); });
-  function skinKeys(s) { return !s ? [] : s === "sèche/alipidique" ? ["sèche/alipidique", "sèche"] : [s]; }
+  function skinLabel(st) { return st === "tendance atopique" ? "à tendance atopique" : st; }
   function byPrice(x, y) {
     var px = hasPrice(x.p) ? x.p.price : Infinity, py = hasPrice(y.p) ? y.p.price : Infinity;
     return px - py || String(x.p.name).localeCompare(String(y.p.name), "fr");
@@ -385,9 +398,10 @@
 
   /* Produits candidats pour une étape, du plus adapté au moins adapté. */
   function candidates(sel, prof) {
-    var keys = skinKeys(prof.skin);
-    /* On n'écarte un produit pour son type de peau que si la marque classe ce type de peau. */
-    var known = keys.some(function (k) { return KNOWN_SKINS.indexOf(k) !== -1; });
+    var t = prof.skin, st = prof.state;
+    /* On n'écarte un produit pour son type de peau que si la marque classe ce type de peau.
+       L'état de peau ne fait qu'avantager les produits que la marque indique pour cet état. */
+    var known = !!t && KNOWN_SKINS.indexOf(t) !== -1;
     return PRODUCTS.filter(function (p) {
       if (sel.zone && sel.zone.indexOf(p.zone) === -1) return false;
       if (sel.category && sel.category.indexOf(p.category) === -1) return false;
@@ -395,16 +409,17 @@
       if (!prof.strict.every(function (c) { return c.ok(p); })) return false;
       var m = list(p.routineMoment);
       if (sel.moment && m.length && m.indexOf(sel.moment) === -1) return false;
-      if (known && list(p.skinTypes).length && !keys.some(function (k) { return p.skinTypes.indexOf(k) !== -1; })) return false;
+      if (known && list(p.skinTypes).length && p.skinTypes.indexOf(t) === -1) return false;
       return true;
     }).map(function (p) {
-      var skinOk = keys.some(function (k) { return list(p.skinTypes).indexOf(k) !== -1; });
+      var skinOk = !!t && list(p.skinTypes).indexOf(t) !== -1;
+      var stateOk = !!st && list(p.skinStates).indexOf(st) !== -1;
       var conc = sel.adapterALaPreoccupation ? prof.concerns.filter(function (c) { return list(p.concerns).indexOf(c) !== -1; }) : [];
-      var score = conc.length * 3 + (skinOk ? 2 : 0);
+      var score = conc.length * 3 + (skinOk ? 2 : 0) + (stateOk ? 2 : 0);
       var momentOk = !!sel.moment && list(p.routineMoment).indexOf(sel.moment) !== -1;
       if (momentOk && score > 0) score += 4;
       if (sel.prefer) Object.keys(sel.prefer).forEach(function (f) { if (sel.prefer[f].indexOf(p[f]) !== -1) score += 1; });
-      return { p: p, score: score, skinOk: skinOk, conc: conc, momentOk: momentOk };
+      return { p: p, score: score, skinOk: skinOk, stateOk: stateOk, conc: conc, momentOk: momentOk };
     }).sort(function (x, y) { return y.score - x.score || byPrice(x, y); });
   }
 
@@ -421,22 +436,29 @@
     var box = $("adv-routine");
     box.innerHTML = "";
     if (!RULES) return;
-    var zone = a.zone.value, skin = a.skin.value, concern = a.concern.value;
-    if (!zone && !skin && !concern) return;
+    var zone = a.zone.value, skin = a.skin.value, state = a.state.value, concern = a.concern.value;
+    if (!zone && !skin && !state && !concern) return;
     if (NO_SKIN_CATS.indexOf(a.cat.value) !== -1) return;
     var kind = zone === "corps" || zone === "hygiène/fragrance" ? "corps" : "visage";
     var R = RULES[kind];
     if (!R) return;
     var byDefault = !concern;
+    /* Besoins par défaut du type et de l'état de peau, limités aux préoccupations de la routine (visage ou corps). */
+    var allowed = (ZONE_RULES[kind] || {}).concerns || CONCERNS, defaults = [];
+    [skin, state].forEach(function (k) {
+      list((RULES.defaultConcerns || {})[k]).forEach(function (c) { if (allowed.indexOf(c) !== -1 && defaults.indexOf(c) === -1) defaults.push(c); });
+    });
     var prof = {
       skin: skin,
-      concerns: concern ? [concern] : list((RULES.defaultConcerns || {})[skin]),
+      state: state,
+      concerns: concern ? [concern] : defaults,
       /* Mêmes critères stricts que le conseiller (public particulier, sans parfum). */
       strict: criteria(a, null).filter(function (c) { return c.strict; })
     };
 
     var sec = el("div", null, "panel routine");
-    sec.appendChild(el("h3", "Routine proposée : " + R.title.toLowerCase() + (skin ? ", peau " + skin : "")));
+    var peau = [skin, state ? skinLabel(state) : ""].filter(Boolean).join(", ");
+    sec.appendChild(el("h3", "Routine proposée : " + R.title.toLowerCase() + (peau ? ", peau " + peau : "")));
     var unmet = prof.strict.filter(function (c) { return !PRODUCTS.some(function (p) { return c.ok(p); }); });
     if (unmet.length) {
       unmet.forEach(function (c) { sec.appendChild(el("p", c.none, "notice strong")); });
@@ -445,7 +467,7 @@
       return;
     }
     var basis = "Trame du cours CAP, remplie avec les produits dont la marque indique le type de peau ou la préoccupation.";
-    if (prof.concerns.length) basis += (byDefault ? " Besoin retenu par défaut pour ce type de peau : " : " Préoccupation : ") + prof.concerns.join(", ") + ".";
+    if (prof.concerns.length) basis += (byDefault ? " Besoin retenu par défaut pour ce type et cet état de peau : " : " Préoccupation : ") + prof.concerns.join(", ") + ".";
     var only = [];
     if (a.audience.value) only.push("adaptés (" + a.audience.value + ")");
     if (a.ff.checked) only.push("sans parfum");
@@ -510,6 +532,7 @@
         }
         var why = [];
         if (best.skinOk) why.push("indiqué par la marque pour la peau " + skin);
+        if (best.stateOk) why.push("indiqué par la marque pour la peau " + skinLabel(state));
         if (best.conc.length) why.push("préoccupation « " + best.conc.join(" », « ") + " »");
         if (best.momentOk) why.push("soin du " + step.select.moment);
         li.appendChild(el("p", why.length
@@ -528,8 +551,9 @@
     if (n) sec.appendChild(el("p", "Coût des " + n + " produits proposés : " + total.toFixed(2).replace(".", ",") + " € (prix indicatifs, chaque produit compté une fois ; les étapes facultatives sont incluses).", "count"));
 
     var tips = [];
-    var advice = kind === "visage" ? RULES.skinAdvice : R.skinAdvice;
-    if (skin && advice && advice[skin]) tips.push(advice[skin]);
+    var adv = kind === "visage" ? RULES : R;
+    if (skin && adv.typeAdvice && adv.typeAdvice[skin]) tips.push(adv.typeAdvice[skin]);
+    if (state && adv.stateAdvice && adv.stateAdvice[state]) tips.push(adv.stateAdvice[state]);
     concernTips.forEach(function (t) { tips.push(t); });
     list(R.advice).forEach(function (t) { tips.push(t); });
     list(RULES.general).forEach(function (t) { tips.push(t); });
