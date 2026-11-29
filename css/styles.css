@@ -1,5 +1,6 @@
 :root{--sage:#8fa98b;--deep:#2f5240;--cream:#fbf7ee;--ivory:#fffdf8;--rose:#ead6dc;--mauve:#6d4f67;--text:#243028;--line:#d9ddcf}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{scroll-behavior:smooth;scroll-padding-top:5rem}
 body{margin:0;font:1rem/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);background:var(--cream)}
 a{color:var(--deep)}
@@ -13,8 +14,8 @@ a{color:var(--deep)}
 /* Navigation : barre d'onglets fixée en bas de l'écran sur téléphone, menu en haut sur grand écran */
 .menu{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--ivory);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .menu ul{list-style:none;margin:0;padding:0;display:flex}
-.menu li{flex:1}
-.menu a{display:block;padding:.7rem .15rem;text-align:center;text-decoration:none;font-weight:600;font-size:.8rem;border-top:3px solid transparent}
+.menu li{flex:1 1 auto}
+.menu a{display:block;padding:.7rem .15rem;text-align:center;text-decoration:none;font-weight:600;font-size:.7rem;white-space:nowrap;border-top:3px solid transparent}
 .menu a[aria-current="page"]{color:var(--mauve);border-top-color:var(--mauve)}
 body{padding-bottom:4.5rem}
 h1[tabindex],h2[tabindex]{outline:none}
@@ -26,6 +27,21 @@ h1[tabindex],h2[tabindex]{outline:none}
 .tabs button{flex:1;font:inherit;font-weight:600;padding:.55rem;border:2px solid var(--deep);border-radius:.6rem;background:transparent;color:var(--deep);cursor:pointer}
 .tabs button[aria-pressed="true"]{background:var(--deep);color:#fff}
 .notes{margin:0;font-size:.92rem}
+.card-soin{border-top:4px solid var(--mauve)}
+.card-technique{border-top:4px solid var(--sage)}
+.options{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.4rem}
+.options li{display:flex;gap:.4rem;align-items:baseline;background:var(--rose);border-radius:.4rem;padding:.15rem .55rem}
+.options span{font-size:.88rem}
+.card .btn{align-self:flex-start}
+#adv-services>h3{margin:1.5rem 0 .5rem}
+#adv-services .notice .btn{margin-top:.5rem}
+.institute{border-top:1px solid var(--line);margin-top:1rem;padding-top:.5rem}
+.institute ul{padding-left:1.25rem}
+.timeline{list-style:none;padding:0;margin:1rem 0;border-left:3px solid var(--sage)}
+.timeline li{position:relative;padding:0 0 .9rem 1.1rem}
+.timeline li::before{content:"";position:absolute;left:-.5rem;top:.45rem;width:.7rem;height:.7rem;border-radius:50%;background:var(--mauve)}
+.timeline .year{font-weight:700;color:var(--deep)}
+.timeline p{margin:.1rem 0 0}
 .menu a:hover{text-decoration:underline}
 main{max-width:68rem;margin:auto;padding:0 1rem}
 section{padding:2rem 0}

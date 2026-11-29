@@ -3,6 +3,23 @@
   var PRODUCTS = Array.isArray(window.PRODUCTS) ? window.PRODUCTS : [];
   var SITE = window.SITE_DATA || {};
   var OFFICIAL = SITE.officialUrl || "https://grainedepastel.com/";
+  /* Soins en cabine et techniques (data/services.js) : nouveaux types d'items du catalogue. */
+  var TREATMENTS = Array.isArray(window.TREATMENTS) ? window.TREATMENTS : [];
+  var TECHNIQUES = Array.isArray(window.TECHNIQUES) ? window.TECHNIQUES : [];
+  var SVC = window.SERVICES_INFO || {};
+  /* Prix d'un soin = tarif le plus bas, pour le tri et le budget (« à partir de »). */
+  TREATMENTS.forEach(function (s) {
+    var ps = (Array.isArray(s.options) ? s.options : []).map(function (o) { return o.price; })
+      .filter(function (x) { return typeof x === "number" && isFinite(x); });
+    if (ps.length) { s.price = Math.min.apply(null, ps); s.priceFrom = ps.length > 1; s.currency = "EUR"; }
+  });
+  var SERVICES = TREATMENTS.concat(TECHNIQUES);
+  var ITEMS = PRODUCTS.concat(SERVICES);
+  var KINDS = [["produit", "Produits"], ["soin", "Soins en cabine"], ["technique", "Techniques"]];
+  var KIND_TAG = { soin: "Soin en cabine", technique: "Technique" };
+  function kindOf(p) { return p.kind === "soin" || p.kind === "technique" ? p.kind : "produit"; }
+  /* Zones d'un item : une technique peut en concerner plusieurs (zones). */
+  function zonesOf(p) { return Array.isArray(p.zones) ? p.zones : (p.zone ? [p.zone] : []); }
 
   /* Référentiels */
   var ZONES = ["visage", "corps", "lèvres", "yeux", "hygiène/fragrance", "autre"];
@@ -62,20 +79,25 @@
     return all;
   })();
 
-  /* Critères applicables pour une zone et une catégorie (vides = indifférentes). */
-  function context(zone, cat) {
+  /* Critères applicables pour une zone, une catégorie et un type d'item (vides = indifférents).
+     Soins et techniques n'ont ni catégorie, ni texture, ni critères de parfum ; une technique n'a pas de tarif propre. */
+  function context(zone, cat, kind) {
     var rule = ZONE_RULES[zone] || {};
+    var svc = kind === "soin" || kind === "technique";
     var skinCat = NO_SKIN_CATS.indexOf(cat) === -1;
     return {
+      cat: !svc,
       skins: skinCat ? (rule.skins || SKINS) : [],
       states: skinCat ? (rule.states || STATES) : [],
       concerns: skinCat ? (rule.concerns || CONCERNS) : [],
-      texture: skinCat,
-      fragranceFree: skinCat,
+      texture: skinCat && !svc,
+      fragranceFree: skinCat && kind !== "technique",
       audience: cat !== "accessoire",
-      perfume: cat === "parfum" || (!cat && zone === "hygiène/fragrance")
+      perfume: !svc && (cat === "parfum" || (!cat && zone === "hygiène/fragrance")),
+      price: kind !== "technique"
     };
   }
+  function itemContext(p) { return context(zonesOf(p)[0], p.category, kindOf(p)); }
 
   function $(id) { return document.getElementById(id); }
   function el(tag, text, cls) {
@@ -87,7 +109,8 @@
   function list(v) { return Array.isArray(v) ? v : []; }
   function hasPrice(p) { return typeof p.price === "number" && isFinite(p.price); }
   function fmtPrice(p) {
-    return hasPrice(p) ? p.price.toFixed(2).replace(".", ",") + " " + (p.currency === "EUR" || !p.currency ? "€" : p.currency) : "Prix à vérifier";
+    if (kindOf(p) === "technique") return "Sans tarif propre";
+    return hasPrice(p) ? (p.priceFrom ? "À partir de " : "") + p.price.toFixed(2).replace(".", ",") + " " + (p.currency === "EUR" || !p.currency ? "€" : p.currency) : "Prix à vérifier";
   }
   function isVerified(p) { return p.informationStatus === "vérifié"; }
   function norm(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
@@ -127,15 +150,23 @@
   var FIELDS = ["zone", "cat", "skin", "state", "concern", "texture", "scent", "conc", "format", "audience", "ff"];
   var SOURCES = { zone: ZONES, cat: CATS, texture: TEXTURES, scent: SCENTS, conc: CONCENTRATIONS, format: FORMATS, audience: AUDIENCES };
 
-  function setupForm(prefix, labels) {
-    var F = { labels: labels };
+  function setupForm(prefix, labels, moneyId) {
+    var F = { labels: labels, money: $(moneyId) };
     FIELDS.forEach(function (k) { F[k] = $(prefix + "-" + k); });
     Object.keys(SOURCES).forEach(function (k) { fillSelect(F[k], labels[k], SOURCES[k]); });
+    /* Type d'item (catalogue seulement) : valeur technique, libellé lisible. */
+    F.kind = $(prefix + "-kind");
+    if (F.kind) {
+      fillSelect(F.kind, labels.kind, []);
+      KINDS.forEach(function (k) { var o = el("option", k[1]); o.value = k[0]; F.kind.appendChild(o); });
+    }
     applyContext(F);
     return F;
   }
   function applyContext(F) {
-    var c = context(F.zone.value, F.cat.value);
+    var c = context(F.zone.value, F.cat.value, F.kind ? F.kind.value : "");
+    show(F.cat, c.cat);
+    if (F.money) show(F.money, c.price);
     refill(F.skin, F.labels.skin, c.skins);
     refill(F.state, F.labels.state, c.states);
     refill(F.concern, F.labels.concern, c.concerns);
@@ -165,7 +196,7 @@
   function bindForm(id, F, render, errId) {
     var form = $(id);
     function onEdit(e) {
-      if (e.target === F.zone || e.target === F.cat) applyContext(F);
+      if (e.target === F.zone || e.target === F.cat || e.target === F.kind) applyContext(F);
       render();
       updateBadge(form);
     }
@@ -182,8 +213,9 @@
      none est le message affiché quand aucun produit ne le remplit. */
   function criteria(F, budget) {
     var crit = [];
+    var key = "";
     function add(val, label, ok, miss, none) {
-      if (val) crit.push({ label: label, ok: ok, miss: typeof miss === "function" ? miss : function () { return miss; }, strict: !!none, none: none });
+      if (val) crit.push({ key: key, label: label, ok: ok, miss: typeof miss === "function" ? miss : function () { return miss; }, strict: !!none, none: none });
     }
     function sameField(field, v, what) {
       return [function (p) { return p[field] === v; },
@@ -193,30 +225,32 @@
       au = F.audience.value, sc = F.scent.value, co = F.conc.value, fo = F.format.value;
     var r;
 
-    add(z, "zone « " + z + " »", function (p) { return p.zone === z; }, "zone différente ou non renseignée");
-    add(k, "type « " + k + " »", function (p) { return p.category === k; }, "type de produit différent");
-    add(s, "peau « " + s + " »", function (p) { return list(p.skinTypes).indexOf(s) !== -1; }, function (p) {
-      return context(p.zone, p.category).skins.indexOf(s) === -1 ? "type de peau sans objet pour ce produit" : "type de peau non indiqué dans les données";
+    var kd = F.kind ? F.kind.value : "";
+    key = "kind"; add(kd, (KINDS.filter(function (x) { return x[0] === kd; })[0] || [0, kd])[1].toLowerCase(), function (p) { return kindOf(p) === kd; }, "type d'item différent");
+    key = "zone"; add(z, "zone « " + z + " »", function (p) { return zonesOf(p).indexOf(z) !== -1; }, "zone différente ou non renseignée");
+    key = "cat"; add(k, "type « " + k + " »", function (p) { return p.category === k; }, "type de produit différent");
+    key = "skin"; add(s, "peau « " + s + " »", function (p) { return list(p.skinTypes).indexOf(s) !== -1; }, function (p) {
+      return itemContext(p).skins.indexOf(s) === -1 ? "type de peau sans objet ici" : "type de peau non indiqué dans les données";
     });
-    add(st, "état « " + st + " »", function (p) { return list(p.skinStates).indexOf(st) !== -1; }, function (p) {
-      return context(p.zone, p.category).states.indexOf(st) === -1 ? "état de peau sans objet pour ce produit" : "état de peau non indiqué dans les données";
+    key = "state"; add(st, "état « " + st + " »", function (p) { return list(p.skinStates).indexOf(st) !== -1; }, function (p) {
+      return itemContext(p).states.indexOf(st) === -1 ? "état de peau sans objet ici" : "état de peau non indiqué dans les données";
     });
-    add(cn, "préoccupation « " + cn + " »", function (p) { return list(p.concerns).indexOf(cn) !== -1; }, function (p) {
-      return context(p.zone, p.category).concerns.indexOf(cn) === -1 ? "préoccupation sans objet pour ce produit" : "préoccupation non indiquée dans les données";
+    key = "concern"; add(cn, "préoccupation « " + cn + " »", function (p) { return list(p.concerns).indexOf(cn) !== -1; }, function (p) {
+      return itemContext(p).concerns.indexOf(cn) === -1 ? "préoccupation sans objet ici" : "préoccupation non indiquée dans les données";
     });
-    r = sameField("texture", t, "texture"); add(t, "texture « " + t + " »", r[0], r[1]);
-    r = sameField("scentFamily", sc, "famille olfactive"); add(sc, "famille « " + sc + " »", r[0], r[1]);
-    r = sameField("concentration", co, "concentration"); add(co, "concentration « " + co + " »", r[0], r[1]);
-    add(fo, "format « " + fo + " »", function (p) { return p.format === fo; }, function (p) {
+    key = "texture"; r = sameField("texture", t, "texture"); add(t, "texture « " + t + " »", r[0], r[1]);
+    key = "scent"; r = sameField("scentFamily", sc, "famille olfactive"); add(sc, "famille « " + sc + " »", r[0], r[1]);
+    key = "conc"; r = sameField("concentration", co, "concentration"); add(co, "concentration « " + co + " »", r[0], r[1]);
+    key = "format"; add(fo, "format « " + fo + " »", function (p) { return p.format === fo; }, function (p) {
       return p.format ? "format différent (" + p.format + ")" : "format non renseigné";
     });
-    add(au, "indiqué : " + au, function (p) { return list(p.suitableFor).indexOf(au) !== -1; }, "non indiqué comme adapté (" + au + ")",
-      "La marque n'indique aucun produit comme adapté (" + au + ") : demander l'avis d'un professionnel de santé.");
-    add(F.ff.checked, "sans parfum", function (p) { return p.fragranceFree === true; }, function (p) {
+    key = "audience"; add(au, "indiqué : " + au, function (p) { return list(p.suitableFor).indexOf(au) !== -1; }, "non indiqué comme adapté (" + au + ")",
+      "La marque n'indique aucun produit ni soin comme adapté (" + au + ") : demander l'avis d'un professionnel de santé.");
+    key = "ff"; add(F.ff.checked, "sans parfum", function (p) { return p.fragranceFree === true; }, function (p) {
       return p.fragranceFree === false ? "contient du parfum" : "absence de parfum non vérifiée";
-    }, "Aucun produit n'est indiqué sans parfum dans les données de la marque.");
-    if (budget != null) add(true, "budget ≤ " + budget + " €", function (p) { return hasPrice(p) && p.price <= budget; }, function (p) {
-      return hasPrice(p) ? "prix (" + fmtPrice(p) + ") au-dessus du budget" : "prix à vérifier";
+    }, "Aucun produit ni soin n'est indiqué sans parfum dans les données de la marque.");
+    key = "budget"; if (budget != null) add(true, "budget ≤ " + budget + " €", function (p) { return hasPrice(p) && p.price <= budget; }, function (p) {
+      return hasPrice(p) ? "prix (" + fmtPrice(p) + ") au-dessus du budget" : kindOf(p) === "technique" ? "technique sans tarif propre" : "prix à vérifier";
     });
     return crit;
   }
@@ -227,13 +261,40 @@
     return ul;
   }
 
+  function euros(n) { return n.toFixed(2).replace(".", ",") + " €"; }
+  function extLink(text, url, label) {
+    var a = el("a", text, "btn ghost");
+    a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
+    if (label) a.setAttribute("aria-label", label);
+    return a;
+  }
+  var TECH_BY_ID = {};
+  TECHNIQUES.forEach(function (t) { TECH_BY_ID[t.id] = t; });
+
   function card(p, why) {
-    var c = el("article", null, "card");
+    var kind = kindOf(p);
+    var c = el("article", null, "card" + (kind !== "produit" ? " card-" + kind : ""));
     c.appendChild(el("h3", p.name || "Produit sans nom"));
-    var meta = [p.zone, p.category, p.texture, p.scentFamily, p.concentration, p.format].filter(Boolean);
+    var meta = [KIND_TAG[kind]].concat(zonesOf(p), [p.category, p.texture, p.scentFamily, p.concentration, p.format]).filter(Boolean);
     if (meta.length) c.appendChild(tags(meta));
-    c.appendChild(el("p", fmtPrice(p) + (hasPrice(p) ? " (indicatif)" : ""), "price"));
+    if (kind === "soin" && list(p.options).length) {
+      var ul = el("ul", null, "options");
+      p.options.forEach(function (o) {
+        var li = el("li");
+        li.appendChild(el("span", o.duration));
+        li.appendChild(el("strong", typeof o.price === "number" ? euros(o.price) : "à vérifier"));
+        ul.appendChild(li);
+      });
+      c.appendChild(ul);
+      c.appendChild(el("p", "Tarifs indicatifs selon la durée choisie.", "hint small"));
+    } else if (kind === "technique") {
+      c.appendChild(el("p", "Technique utilisée dans les soins en cabine : pas de tarif propre.", "price"));
+    } else {
+      c.appendChild(el("p", fmtPrice(p) + (hasPrice(p) ? " (indicatif)" : ""), "price"));
+    }
     if (isVerified(p)) {
+      if (p.brandName) c.appendChild(el("p", p.brandName, "notes"));
+      if (p.booking) c.appendChild(el("p", p.booking + ".", "notes"));
       if (list(p.activeIngredients).length) c.appendChild(el("p", "Actifs : " + p.activeIngredients.join(", ")));
       var sn = p.scentNotes || {};
       [["top", "Notes de tête"], ["heart", "Notes de cœur"], ["base", "Notes de fond"]].forEach(function (x) {
@@ -243,16 +304,19 @@
       if (p.fragranceFree === true) c.appendChild(el("p", "Sans parfum"));
       if (list(p.suitableFor).length) c.appendChild(el("p", "Indiqué par la marque pour : " + p.suitableFor.join(", ")));
       if (p.description) c.appendChild(el("p", p.description));
+      var used = list(p.techniques).map(function (id) { return TECH_BY_ID[id]; }).filter(Boolean);
+      if (used.length) c.appendChild(el("p", "Technique utilisée : " + used.map(function (t) { return t.name; }).join(", ")));
     }
-    c.appendChild(el("p", isVerified(p) ? "Informations vérifiées" + (p.verifiedAt ? " le " + p.verifiedAt : "") : "Informations à vérifier", "status"));
+    if (kind === "soin" && SVC.place) c.appendChild(el("p", "Lieu : " + SVC.place + ".", "notes"));
+    c.appendChild(el("p", isVerified(p)
+      ? "Informations vérifiées" + (p.verifiedAt ? " le " + p.verifiedAt : "") + (p.source ? " (" + p.source + ")" : "")
+      : "Informations à vérifier", "status"));
     if (why) c.appendChild(el("p", why, "why"));
     var url = safeUrl(p.officialUrl);
-    if (url) {
-      var a = el("a", "Voir la fiche sur le site officiel", "btn ghost");
-      a.href = url; a.target = "_blank"; a.rel = "noopener noreferrer";
-      a.setAttribute("aria-label", "Voir la fiche « " + (p.name || "produit") + " » sur le site officiel (nouvel onglet)");
-      c.appendChild(a);
-    }
+    if (url) c.appendChild(extLink(kind === "soin" ? "Voir les soins cabine sur le site officiel" : "Voir la fiche sur le site officiel", url,
+      "Voir « " + (p.name || "produit") + " » sur le site officiel (nouvel onglet)"));
+    var book = safeUrl(SVC.booking);
+    if (kind === "soin" && book) c.appendChild(extLink("Prendre rendez-vous", book, "Prendre rendez-vous pour « " + p.name + " » (Planity, nouvel onglet)"));
     return c;
   }
 
@@ -267,16 +331,16 @@
 
   /* Catalogue : filtres stricts */
   var f = setupForm("f", {
-    zone: "Toutes", cat: "Toutes", skin: "Tous", state: "Tous", concern: "Toutes", texture: "Toutes",
+    kind: "Tous", zone: "Toutes", cat: "Toutes", skin: "Tous", state: "Tous", concern: "Toutes", texture: "Toutes",
     scent: "Toutes", conc: "Toutes", format: "Tous", audience: "Tous publics"
-  });
+  }, "f-price");
   var fq = $("f-q"), fprice = $("f-price"), fsort = $("f-sort");
 
   function renderCatalogue() {
     var max = parseBudget(fprice, $("f-price-err"));
     var q = norm(fq.value.trim());
     var crit = criteria(f, max === undefined ? null : max);
-    var res = PRODUCTS.filter(function (p) {
+    var res = ITEMS.filter(function (p) {
       if (q && norm(p.name).indexOf(q) === -1) return false;
       return crit.every(function (c) { return c.ok(p); });
     });
@@ -292,10 +356,16 @@
     });
     var box = $("cat-list");
     box.innerHTML = "";
-    $("cat-count").textContent = res.length + " produit" + (res.length > 1 ? "s" : "") + " affiché" + (res.length > 1 ? "s" : "") + " sur " + PRODUCTS.length;
+    var nb = { produit: 0, soin: 0, technique: 0 };
+    res.forEach(function (p) { nb[kindOf(p)]++; });
+    var parts = [];
+    if (nb.produit) parts.push(nb.produit + " produit" + (nb.produit > 1 ? "s" : ""));
+    if (nb.soin) parts.push(nb.soin + " soin" + (nb.soin > 1 ? "s" : ""));
+    if (nb.technique) parts.push(nb.technique + " technique" + (nb.technique > 1 ? "s" : ""));
+    $("cat-count").textContent = res.length + " résultat" + (res.length > 1 ? "s" : "") + " sur " + ITEMS.length + (parts.length ? " : " + parts.join(", ") : "") + ".";
     if (!res.length) {
-      box.appendChild(emptyState(PRODUCTS.length
-        ? "Aucun produit ne correspond à ces critères. Essayez d'élargir la recherche ou de réinitialiser les filtres."
+      box.appendChild(emptyState(ITEMS.length
+        ? "Aucun résultat ne correspond à ces critères. Essayez d'élargir la recherche ou de réinitialiser les filtres."
         : "Aucun produit n'a encore été renseigné dans ce catalogue (données à compléter dans data/products.js)."));
       return;
     }
@@ -307,34 +377,26 @@
   var a = setupForm("a", {
     zone: "Indifférent", cat: "Indifférent", skin: "Non précisé", state: "Non précisé", concern: "Aucune en particulier", texture: "Indifférente",
     scent: "Indifférente", conc: "Indifférente", format: "Indifférent", audience: "Indifférent"
-  });
+  }, "a-budget");
   var abudget = $("a-budget");
+  var W_PRODUCTS = { sg: "produit", pl: "produits", none: "Aucun produit" };
 
-  function renderAdvisor() {
-    renderRoutine();
-    var box = $("adv-results");
-    box.innerHTML = "";
-    var budget = parseBudget(abudget, $("a-budget-err"));
-    if (budget === undefined) return;
-    var crit = criteria(a, budget);
-
-    if (!crit.length) {
-      box.appendChild(el("p", "Choisissez au moins un critère pour obtenir des suggestions.", "empty"));
-      return;
-    }
-    /* Les critères stricts filtrent d'abord : ils ne font jamais l'objet d'un compromis. */
+  /* Classe pool selon crit : messages dans box, cartes dans grid (box par défaut).
+     Les critères stricts filtrent d'abord : ils ne font jamais l'objet d'un compromis. */
+  function suggest(box, pool, crit, w, grid) {
+    grid = grid || box;
     var strict = crit.filter(function (c) { return c.strict; });
     var soft = crit.filter(function (c) { return !c.strict; });
-    var pool = PRODUCTS.filter(function (p) { return strict.every(function (c) { return c.ok(p); }); });
-    if (strict.length && !pool.length) {
+    var kept = pool.filter(function (p) { return strict.every(function (c) { return c.ok(p); }); });
+    if (strict.length && !kept.length) {
       strict.forEach(function (c) { box.appendChild(el("p", c.none, "notice strong")); });
-      box.appendChild(emptyState(PRODUCTS.length
-        ? "Aucun produit ne peut être proposé avec ces critères."
-        : "Aucun produit n'a encore été renseigné (données à compléter dans data/products.js)."));
+      box.appendChild(emptyState(pool.length
+        ? "Rien ne peut être proposé avec ces critères."
+        : "Rien n'a encore été renseigné (données à compléter dans data/)."));
       return;
     }
     var strictLabels = strict.map(function (c) { return c.label; });
-    var scored = pool.map(function (p) {
+    var scored = kept.map(function (p) {
       var okc = [], ko = [];
       soft.forEach(function (c) {
         if (c.ok(p)) okc.push(c.label);
@@ -345,45 +407,92 @@
     var exact = scored.filter(function (s) { return !s.ko.length; });
     var shown = exact, intro;
     if (exact.length) {
-      intro = exact.length + " produit" + (exact.length > 1 ? "s compatibles" : " compatible") + " avec tous les critères renseignés.";
+      intro = exact.length + " " + (exact.length > 1 ? w.pl + " compatibles" : w.sg + " compatible") + " avec tous les critères renseignés.";
     } else {
       /* Résultats les plus proches : seulement ceux auxquels il manque le moins de critères. */
       var near = scored.filter(function (s) { return s.nOk; });
       var minKo = near.reduce(function (m, s) { return Math.min(m, s.ko.length); }, Infinity);
       shown = near.filter(function (s) { return s.ko.length === minKo; });
       intro = shown.length
-        ? "Aucun produit ne correspond exactement. Voici les plus proches : il leur manque " + minKo + " critère" + (minKo > 1 ? "s" : "") + ", indiqué" + (minKo > 1 ? "s" : "") + " en compromis."
+        ? "Aucune correspondance exacte. Voici les plus proches : il leur manque " + minKo + " critère" + (minKo > 1 ? "s" : "") + ", indiqué" + (minKo > 1 ? "s" : "") + " en compromis."
           + (strict.length ? " Les critères « public particulier » et « sans parfum » ne sont jamais assouplis." : "")
-        : "Aucun produit ne correspond, même partiellement.";
+        : w.none + " ne correspond, même partiellement.";
     }
     box.appendChild(el("p", intro, "count"));
     if (!shown.length) {
-      box.appendChild(emptyState(PRODUCTS.length
+      box.appendChild(emptyState(pool.length
         ? "Essayez de retirer un critère ou d'augmenter le budget."
-        : "Aucun produit n'a encore été renseigné (données à compléter dans data/products.js)."));
+        : "Rien n'a encore été renseigné (données à compléter dans data/)."));
       return;
     }
     shown.forEach(function (s) {
       var why = "Pourquoi : " + s.ok.join(", ") + ".";
       if (s.ko.length) why += " Compromis : " + s.ko.join(" ; ") + ".";
-      box.appendChild(card(s.p, why));
+      grid.appendChild(card(s.p, why));
     });
   }
-  /* Onglets « Produits » / « Routine proposée » sous le formulaire du conseiller. */
+
+  /* Critères propres aux produits, sans objet pour les soins et techniques. */
+  var PRODUCT_ONLY = ["cat", "texture", "scent", "conc", "format"];
+  var SERVICE_ZONES = ["", "visage", "yeux", "autre"];
+
+  function renderAdvisor() {
+    renderRoutine();
+    var box = $("adv-results"), sbox = $("adv-services");
+    box.innerHTML = "";
+    sbox.innerHTML = "";
+    var budget = parseBudget(abudget, $("a-budget-err"));
+    if (budget === undefined) return;
+    var crit = criteria(a, budget);
+
+    if (!crit.length) {
+      box.appendChild(el("p", "Choisissez au moins un critère pour obtenir des suggestions.", "empty"));
+      return;
+    }
+    suggest(box, PRODUCTS, crit, W_PRODUCTS);
+
+    /* Soins en cabine et techniques : visage et yeux, hors parfums et accessoires. */
+    if (SERVICE_ZONES.indexOf(a.zone.value) === -1 || NO_SKIN_CATS.indexOf(a.cat.value) !== -1) return;
+    var scrit = crit.filter(function (c) { return PRODUCT_ONLY.indexOf(c.key) === -1; });
+    if (!scrit.some(function (c) { return c.key !== "budget"; })) return;
+    var intro = el("div", null, "notice");
+    intro.appendChild(el("p", "Les soins sont réalisés par les dermo-consultantes" + (SVC.place ? " à la " + SVC.place.charAt(0).toLowerCase() + SVC.place.slice(1) : "") + ". "
+      + "Les techniques ne se réservent pas seules : elles entrent dans les protocoles personnalisés des soins en cabine.", null));
+    var book = safeUrl(SVC.booking);
+    if (book) intro.appendChild(extLink("Prendre rendez-vous", book, "Prendre rendez-vous pour un soin (Planity, nouvel onglet)"));
+    sbox.appendChild(intro);
+    var tcrit = scrit.filter(function (c) { return c.key !== "budget" && c.key !== "ff"; });
+    [["Soins en cabine", TREATMENTS, scrit, { sg: "soin", pl: "soins", none: "Aucun soin" }],
+     ["Techniques", TECHNIQUES, tcrit, { sg: "technique", pl: "techniques", none: "Aucune technique" }]].forEach(function (g) {
+      if (!g[1].length) return;
+      sbox.appendChild(el("h3", g[0]));
+      var msg = el("div"), grid = el("div", null, "cards");
+      sbox.appendChild(msg);
+      sbox.appendChild(grid);
+      suggest(msg, g[1], g[2], g[3], grid);
+    });
+  }
+  /* Onglets « Produits » / « Soins en cabine » / « Routine proposée » sous le formulaire du conseiller. */
+  var TABS = [["results", "adv-results", "Produits"], ["services", "adv-services", "Soins et techniques"], ["routine", "adv-routine", "Routine proposée"]];
   var advTab = "results";
   function updateAdvTabs() {
-    var hasRoutine = !!$("adv-routine").firstChild;
-    var showRoutine = hasRoutine && advTab === "routine";
-    $("adv-tabs").hidden = !hasRoutine;
-    $("adv-results").hidden = showRoutine;
-    $("adv-routine").hidden = !showRoutine;
-    $("tab-results").setAttribute("aria-pressed", String(!showRoutine));
-    $("tab-routine").setAttribute("aria-pressed", String(showRoutine));
-    $("tab-results").textContent = "Produits (" + $("adv-results").querySelectorAll(".card").length + ")";
+    var avail = TABS.filter(function (t) { return t[0] === "results" || !!$(t[1]).firstChild; });
+    var ids = avail.map(function (t) { return t[0]; });
+    var cur = ids.indexOf(advTab) !== -1 ? advTab : "results";
+    $("adv-tabs").hidden = avail.length < 2;
+    TABS.forEach(function (t) {
+      var on = t[0] === cur, btn = $("tab-" + t[0]);
+      $(t[1]).hidden = !on;
+      btn.hidden = ids.indexOf(t[0]) === -1;
+      btn.setAttribute("aria-pressed", String(on));
+      var n = t[0] === "routine" ? -1 : $(t[1]).querySelectorAll(".card").length;
+      btn.textContent = t[2] + (n >= 0 ? " (" + n + ")" : "");
+    });
   }
   function renderAdvisorView() { renderAdvisor(); updateAdvTabs(); }
-  $("tab-results").addEventListener("click", function () { advTab = "results"; updateAdvTabs(); });
-  $("tab-routine").addEventListener("click", function () { advTab = "routine"; updateAdvTabs(); });
+  TABS.forEach(function (t) {
+    $("tab-" + t[0]).addEventListener("click", function () { advTab = t[0]; updateAdvTabs(); });
+  });
   bindForm("advisor", a, renderAdvisorView, "a-budget-err");
 
   /* Routine proposée : trame des cours CAP (data/routines.js) remplie avec les produits du catalogue */
@@ -546,6 +655,43 @@
     });
     sec.appendChild(grid);
 
+    /* En complément, en institut : soins en cabine du visage répondant aux besoins retenus (mêmes critères stricts). */
+    if (kind === "visage") {
+      var known = !!skin && TREATMENTS.some(function (t) { return list(t.skinTypes).indexOf(skin) !== -1; });
+      var spa = TREATMENTS.filter(function (t) {
+        if (!prof.strict.every(function (c) { return c.ok(t); })) return false;
+        if (zone && zone !== "autre" && t.zone !== zone && !(zone === "visage" && t.zone === "yeux")) return false;
+        return !(known && list(t.skinTypes).length && t.skinTypes.indexOf(skin) === -1);
+      }).map(function (t) {
+        var conc = prof.concerns.filter(function (c) { return list(t.concerns).indexOf(c) !== -1; });
+        var skinOk = !!skin && list(t.skinTypes).indexOf(skin) !== -1;
+        var stateOk = !!state && list(t.skinStates).indexOf(state) !== -1;
+        return { p: t, conc: conc, skinOk: skinOk, stateOk: stateOk, score: conc.length * 3 + (skinOk ? 2 : 0) + (stateOk ? 2 : 0) };
+      }).filter(function (x) { return x.conc.length || x.skinOk || x.stateOk; })
+        .sort(function (x, y) { return y.score - x.score || byPrice(x, y); }).slice(0, 2);
+      if (spa.length) {
+        var inst = el("div", null, "institute");
+        inst.appendChild(el("h4", "En complément, en institut"));
+        var ul2 = el("ul");
+        spa.forEach(function (x) {
+          var li = el("li");
+          var head = el("p", null, "step-product");
+          head.appendChild(el("strong", x.p.name));
+          head.appendChild(document.createTextNode(" — " + list(x.p.options).map(function (o) { return o.duration + " : " + euros(o.price); }).join(" · ")));
+          li.appendChild(head);
+          var why = [];
+          if (x.conc.length) why.push("préoccupation « " + x.conc.join(" », « ") + " »");
+          if (x.skinOk) why.push("indiqué pour la peau " + skin);
+          if (x.stateOk) why.push("indiqué pour la peau " + skinLabel(state));
+          li.appendChild(el("p", "Pourquoi : " + why.join(", ") + ".", "step-why"));
+          ul2.appendChild(li);
+        });
+        inst.appendChild(ul2);
+        inst.appendChild(el("p", "Soins réalisés par les dermo-consultantes" + (SVC.place ? " (" + SVC.place + ")" : "") + " : détails dans l'onglet « Soins et techniques ». Non compris dans le coût ci-dessous.", "hint small"));
+        sec.appendChild(inst);
+      }
+    }
+
     var total = 0, n = 0;
     Object.keys(chosen).forEach(function (k) { if (hasPrice(chosen[k])) { total += chosen[k].price; n++; } });
     if (n) sec.appendChild(el("p", "Coût des " + n + " produits proposés : " + total.toFixed(2).replace(".", ",") + " € (prix indicatifs, chaque produit compté une fois ; les étapes facultatives sont incluses).", "count"));
@@ -590,6 +736,27 @@
     });
   }
 
+  /* Histoire : actifs de pastel liés aux brevets, et produits ou soins qui les contiennent. */
+  var PATENT_ACTIVES = [
+    ["2013", "Pro-collagène de pastel"],
+    ["2015", "Omégas 3, 6, 9 de pastel"],
+    ["2018", "Bioflavonoïdes de pastel"],
+    ["2019", "Polyphénols de pastel"]
+  ];
+  var hist = $("hist-actives");
+  if (hist) PATENT_ACTIVES.forEach(function (x) {
+    var key = norm(x[1]);
+    var found = ITEMS.filter(function (p) {
+      return isVerified(p) && list(p.activeIngredients).some(function (i) { return norm(i).indexOf(key) === 0; });
+    }).map(function (p) { return p.name; });
+    if (!found.length) return;
+    var li = el("li");
+    li.appendChild(el("strong", x[1] + " (brevet " + x[0] + ") : "));
+    var shown = found.slice(0, 6).join(", ");
+    li.appendChild(document.createTextNode(shown + (found.length > 6 ? " et " + (found.length - 6) + " autres" : "") + "."));
+    hist.appendChild(li);
+  });
+
   /* À propos */
   $("last-verified").textContent = SITE.lastVerified || "à vérifier";
   var pages = SITE.officialPages || {};
@@ -599,7 +766,7 @@
   });
 
   /* Navigation par vues : une seule section affichée à la fois (#accueil, #catalogue, …). */
-  var VIEWS = ["accueil", "catalogue", "conseiller", "routines", "apropos"];
+  var VIEWS = ["accueil", "catalogue", "conseiller", "routines", "histoire", "apropos"];
   var BASE_TITLE = document.title, current = null;
   function showView(id, focus) {
     current = id;

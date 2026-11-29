@@ -18,6 +18,7 @@
           <li><a href="#catalogue">Catalogue</a></li>
           <li><a href="#conseiller">Conseiller</a></li>
           <li><a href="#routines">Routines</a></li>
+          <li><a href="#histoire">Histoire</a></li>
           <li><a href="#apropos">À propos</a></li>
         </ul>
       </nav>
@@ -27,7 +28,7 @@
   <main id="contenu">
     <section id="accueil" class="hero" aria-labelledby="t-accueil">
       <h1 id="t-accueil" tabindex="-1">Retrouver les produits Graine de Pastel selon les besoins d'un client</h1>
-      <p>Un support personnel pour s'y retrouver dans l'univers de la marque : parcourir les produits, chercher selon des critères et consulter des routines indicatives.</p>
+      <p>Un support personnel pour s'y retrouver dans l'univers de la marque : parcourir les produits, les soins en cabine et les techniques, chercher selon des critères, consulter des routines indicatives et l'histoire de la marque.</p>
       <p class="notice strong">Site personnel d’information et d’aide à l’apprentissage — non affilié à Graine de Pastel.</p>
       <p class="actions">
         <a class="btn" href="#catalogue">Voir le catalogue</a>
@@ -40,14 +41,15 @@
     </section>
 
     <section id="catalogue" aria-labelledby="t-cat">
-      <h2 id="t-cat" tabindex="-1">Catalogue produits</h2>
-      <p class="notice">Prix et disponibilités indicatifs, susceptibles d'évoluer : à vérifier sur le site de la marque.</p>
+      <h2 id="t-cat" tabindex="-1">Catalogue : produits, soins et techniques</h2>
+      <p class="notice">Prix, tarifs et disponibilités indicatifs, susceptibles d'évoluer : à vérifier sur le site de la marque. Les soins en cabine sont réalisés à la boutique-institut de Toulouse ; les techniques entrent dans leurs protocoles et n'ont pas de tarif propre.</p>
       <form id="filters" class="panel" novalidate>
         <details id="f-details" class="criteria">
         <summary>Filtres et tri <span class="badge" aria-live="polite"></span></summary>
         <p class="hint">Les critères proposés s'adaptent à la zone et à la catégorie choisies.</p>
         <div class="grid">
           <div class="field"><label for="f-q">Rechercher par nom</label><input id="f-q" type="search" autocomplete="off"></div>
+          <div class="field"><label for="f-kind">Type</label><select id="f-kind"></select></div>
           <div class="field"><label for="f-zone">Zone</label><select id="f-zone"></select></div>
           <div class="field"><label for="f-cat">Catégorie / type de produit</label><select id="f-cat"></select></div>
           <div class="field"><label for="f-skin">Type de peau</label><select id="f-skin"></select></div>
@@ -101,9 +103,11 @@
       </form>
       <div id="adv-tabs" class="tabs" hidden>
         <button type="button" id="tab-results" aria-pressed="true" aria-controls="adv-results">Produits</button>
+        <button type="button" id="tab-services" aria-pressed="false" aria-controls="adv-services">Soins et techniques</button>
         <button type="button" id="tab-routine" aria-pressed="false" aria-controls="adv-routine">Routine proposée</button>
       </div>
       <div id="adv-results" class="cards" aria-live="polite"></div>
+      <div id="adv-services"></div>
       <div id="adv-routine"></div>
     </section>
 
@@ -112,6 +116,45 @@
       <p class="notice strong">Conseils indicatifs. En cas de peau très réactive, d’eczéma, de réaction ou de doute, demander l’avis d’un professionnel de santé.</p>
       <p>Trame générale d'une routine, d'après les cours CAP Esthétique. Pour une routine personnalisée composée avec les produits de la marque, renseignez au moins une zone, un type de peau ou une préoccupation dans le <a href="#conseiller">conseiller</a>. Les routines ne remplacent aucun traitement médical.</p>
       <div id="routine-list"></div>
+    </section>
+
+    <section id="histoire" aria-labelledby="t-hist">
+      <h2 id="t-hist" tabindex="-1">Histoire de la marque</h2>
+      <p class="notice">Résumé, dans nos mots, de la page « Notre histoire » du site de la marque (relevée le 2026-11-29). <a href="https://grainedepastel.com/pages/histoire" target="_blank" rel="noopener noreferrer">Lire la page officielle (nouvel onglet)</a>.</p>
+      <p>Graine de Pastel est un laboratoire toulousain de cosmétiques formulés à partir du pastel. Selon la marque, ses soins reposent sur des extraits de pastel cultivé en bio sur son domaine agricole du Gers.</p>
+
+      <h3>Les grandes dates</h3>
+      <ol class="timeline">
+        <li><span class="year">2003</span><p>Création du laboratoire et formulation du Baume Corps Réparateur, devenu le soin emblématique de la marque.</p></li>
+        <li><span class="year">2007</span><p>Premiers pas en Asie.</p></li>
+        <li><span class="year">2011</span><p>Première certification biologique par Ecocert et adhésion à l'association Cosmebio.</p></li>
+        <li><span class="year">2012</span><p>Ouverture de la première boutique, à Toulouse.</p></li>
+        <li><span class="year">2013</span><p>Brevet sur l'extraction de protéines de pastel et leur action sur la synthèse du collagène de la peau.</p></li>
+        <li><span class="year">2015</span><p>Brevet sur la concentration des oméga 3, 6 et 9 de pastel.</p></li>
+        <li><span class="year">2016</span><p>Arrivée de la marque en pharmacie.</p></li>
+        <li><span class="year">2018</span><p>Brevet sur l'action des bioflavonoïdes de pastel, qui freinent la production de mélanine.</p></li>
+        <li><span class="year">2019</span><p>Brevet sur l'action des polyphénols de pastel sur l'oxygénation des mitochondries.</p></li>
+        <li><span class="year">2022</span><p>Création du domaine agricole bio Graine de Pastel. La page précise que Carole Garcia y obtient son baccalauréat agricole en juin 2023.</p></li>
+        <li><span class="year">2025</span><p>Ouverture d'une nouvelle boutique-institut au 27 rue de la Pomme, à Toulouse, où sont réalisés les soins en cabine.</p></li>
+      </ol>
+
+      <h3>Des brevets aux soins</h3>
+      <p>Où retrouver, dans le catalogue, les actifs de pastel liés à ces brevets. Le rapprochement entre brevet et actif est fait ici d'après leur nom ; la page de la marque ne le présente pas ainsi.</p>
+      <ul id="hist-actives"></ul>
+
+      <h3>Où trouver la marque</h3>
+      <ul>
+        <li>Boutique-institut de Toulouse : 27 rue de la Pomme, 31000 Toulouse (soins en cabine sur rendez-vous).</li>
+        <li>Boutique d'Albi : 38 rue Mariès, 81000 Albi.</li>
+        <li>Pharmacies partenaires et boutique en ligne.</li>
+      </ul>
+      <p class="hint">Adresses relevées sur la page « Nos boutiques » du site de la marque le 2026-11-29 : horaires et points de vente à vérifier en ligne.</p>
+
+      <div class="panel">
+        <h3>Repère culturel : le pastel</h3>
+        <p>Le pastel des teinturiers (<i lang="la">Isatis tinctoria</i>) est une plante dont les feuilles donnaient autrefois une teinture bleue. Aux XV<sup>e</sup> et XVI<sup>e</sup> siècles, sa culture dans le Lauragais, entre Toulouse, Albi et Carcassonne, a fait la richesse de Toulouse : les feuilles broyées étaient façonnées en boules appelées « coques », d'où l'expression « pays de cocagne ». L'arrivée de l'indigo a ensuite fait reculer cette culture.</p>
+        <p class="hint small">Culture générale, hors site de la marque, ajoutée pour situer le nom « Graine de Pastel ».</p>
+      </div>
     </section>
 
     <section id="apropos" aria-labelledby="t-about">
@@ -132,6 +175,7 @@
   </footer>
 
   <script src="data/products.js"></script>
+  <script src="data/services.js"></script>
   <script src="data/routines.js"></script>
   <script src="js/app.js"></script>
 </body>
