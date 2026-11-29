@@ -4,7 +4,7 @@ Site statique (HTML/CSS/JS natifs, sans framework ni serveur) : catalogue (produ
 
 **Site personnel d’information et d’aide à l’apprentissage — non affilié à Graine de Pastel.** Aucun cookie, aucun suivi, aucun formulaire d'envoi.
 
-Navigation : une seule section est affichée à la fois (`#accueil`, `#catalogue`, `#conseiller`, `#routines`, `#histoire`, `#apropos`), avec une barre d'onglets fixée en bas de l'écran sur téléphone. Les formulaires se replient et indiquent le nombre de critères renseignés ; le conseiller sépare « Produits », « Soins et techniques » et « Routine proposée » en trois onglets.
+Navigation : une seule section est affichée à la fois (`#accueil`, `#catalogue`, `#conseiller`, `#routines`, `#histoire`, `#apropos`, `#glossaire`), avec une barre d'onglets fixée en bas de l'écran sur téléphone. Les formulaires se replient et indiquent le nombre de critères renseignés ; le conseiller sépare « Produits », « Soins et techniques » et « Routine proposée » en trois onglets.
 
 ## Lancer en local
 
@@ -22,7 +22,9 @@ Soins en cabine et techniques : `data/services.js` (modèle commenté en tête d
 - `window.SERVICES_INFO` : lieu des soins, lien de prise de rendez-vous et page « Soins cabine » de la marque.
 Dans le catalogue, le filtre « Type » choisit produits, soins ou techniques ; pour les soins et techniques, catégorie, texture et critères de parfum sont masqués (et le prix pour les techniques). Dans le conseiller, l'onglet « Soins et techniques » applique les mêmes critères (zone visage ou yeux), avec les mêmes précautions strictes : un soin n'est jamais proposé à un public particulier ou « sans parfum » si la marque ne l'indique pas. La routine visage propose aussi, « en complément, en institut », jusqu'à deux soins répondant aux besoins retenus.
 
-Histoire : section `#histoire` de `index.html`, résumé reformulé de la page officielle « Notre histoire ». La liste « Des brevets aux soins » est calculée par `js/app.js` à partir des actifs (`PATENT_ACTIVES`) des produits et soins « vérifié ».
+Histoire : section `#histoire` de `index.html`, résumé reformulé des pages officielles « Notre histoire », « Nos engagements » et « Entreprise à mission », et de la fiche de la marque sur le site de l'Office de tourisme de Toulouse (texte de la fondatrice) : la fondatrice, le concept fondateur et les dates clés. Certains articles de presse citent aussi Nathalie Juin comme cofondatrice ; le site de la marque ne nomme que Carole Garcia, ce que la page signale. La liste « Des brevets aux soins » est calculée par `js/app.js` à partir des actifs (`PATENT_ACTIVES`) des produits et soins « vérifié ».
+
+Glossaire : `data/glossary.js` (`window.GLOSSARY`, modèle commenté en tête de fichier), affiché dans la section `#glossaire`, accessible depuis le catalogue, « À propos » et le pied de page. Dans les fiches « vérifié » (actifs, bénéfices, description), dans les actifs des étapes de routine, dans les définitions elles-mêmes et dans les textes de la page « Histoire » (`data-gloss`), la première occurrence de chaque terme devient un lien `#glossaire-<id>`. Après un clic, le bouton « Revenir là où j'étais » (ou le retour du navigateur) ramène à la même position. Définitions générales rédigées pour l'apprentissage ; `brand: true` signale celles qui reprennent les indications de la marque (actifs brevetés du pastel).
 
 Routines : `data/routines.js` contient la trame des routines issue des cours CAP Esthétique (visage : matin, soir, compléments ; corps : quotidien, compléments), les besoins retenus par défaut pour chaque type et chaque état de peau, les conseils à donner et, dans `concernRules`, les règles propres à chaque préoccupation (objectif de soin, étapes mises en avant ou ajoutées, conseils). Dans le conseiller, dès qu'une zone, un type de peau, un état de peau ou une préoccupation est choisi, chaque étape est remplie avec le produit du catalogue le mieux adapté selon les indications de la marque (préoccupation, type et état de peau, moment d'utilisation), avec la raison du choix et d'autres possibilités. Les critères « public particulier » et « sans parfum » sont stricts : ils ne sont jamais assouplis, ni dans les suggestions ni dans la routine. La section « Routines » affiche la trame générale.
 
@@ -34,7 +36,7 @@ Règles : ne rien inventer ni déduire du nom d'un produit ; laisser `null`, `[]
 
 ## Déployer sur Alwaysdata
 
-Déposer `index.html`, `.htaccess`, `css/`, `js/` et `data/` (dont `data/routines.js` et `data/services.js`) dans le répertoire web du compte (par défaut `www/`), par SFTP ou l'explorateur de fichiers, en conservant l'arborescence. Aucune autre configuration serveur n'est requise.
+Déposer `index.html`, `.htaccess`, `css/`, `js/` et `data/` (dont `data/routines.js`, `data/services.js` et `data/glossary.js`) dans le répertoire web du compte (par défaut `www/`), par SFTP ou l'explorateur de fichiers, en conservant l'arborescence. Aucune autre configuration serveur n'est requise.
 
 `.htaccess` demande au navigateur de vérifier à chaque visite que le HTML, le CSS, le JS et les données sont à jour (`Cache-Control: no-cache`), pour que les modifications apparaissent sans vider le cache. C'est un fichier caché : activer l'affichage des fichiers cachés dans le client SFTP pour l'envoyer. Vérification après envoi : `curl -I https://<adresse-du-site>/js/app.js` doit afficher `Cache-Control: no-cache`.
 

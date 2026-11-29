@@ -271,6 +271,47 @@
   var TECH_BY_ID = {};
   TECHNIQUES.forEach(function (t) { TECH_BY_ID[t.id] = t; });
 
+  /* Glossaire (data/glossary.js) : les termes peu courants renvoient vers leur définition. */
+  var GLOSSARY = Array.isArray(window.GLOSSARY) ? window.GLOSSARY : [];
+  function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+  var GLOSS_RE = GLOSSARY.map(function (g) {
+    var alt = list(g.match).map(escRe).sort(function (a, b) { return b.length - a.length; }).join("|");
+    return alt ? { g: g, re: new RegExp("(^|[^\\p{L}\\p{N}])(" + alt + ")[sx]?(?![\\p{L}\\p{N}])", "gu" + (g.exact ? "" : "i")) } : null;
+  }).filter(Boolean);
+  /* Texte -> fragment où la première occurrence de chaque terme (non encore vu dans « seen ») devient un lien. */
+  function glossText(text, seen) {
+    var frag = document.createDocumentFragment();
+    text = String(text);
+    var hits = [];
+    GLOSS_RE.forEach(function (x) {
+      x.re.lastIndex = 0;
+      var m;
+      while ((m = x.re.exec(text))) {
+        var start = m.index + m[1].length;
+        hits.push({ g: x.g, start: start, end: m.index + m[0].length });
+      }
+    });
+    hits.sort(function (a, b) { return a.start - b.start || (b.end - b.start) - (a.end - a.start); });
+    var pos = 0;
+    hits.forEach(function (h) {
+      if (h.start < pos || seen[h.g.id]) return;
+      seen[h.g.id] = true;
+      if (h.start > pos) frag.appendChild(document.createTextNode(text.slice(pos, h.start)));
+      var a = el("a", text.slice(h.start, h.end), "gloss");
+      a.href = "#glossaire-" + h.g.id;
+      a.title = "Définition dans le glossaire";
+      frag.appendChild(a);
+      pos = h.end;
+    });
+    if (pos < text.length) frag.appendChild(document.createTextNode(text.slice(pos)));
+    return frag;
+  }
+  function glossPara(label, text, seen, cls) {
+    var p = el("p", label, cls);
+    p.appendChild(glossText(text, seen));
+    return p;
+  }
+
   function card(p, why) {
     var kind = kindOf(p);
     var c = el("article", null, "card" + (kind !== "produit" ? " card-" + kind : ""));
@@ -293,17 +334,18 @@
       c.appendChild(el("p", fmtPrice(p) + (hasPrice(p) ? " (indicatif)" : ""), "price"));
     }
     if (isVerified(p)) {
+      var seen = {};
       if (p.brandName) c.appendChild(el("p", p.brandName, "notes"));
       if (p.booking) c.appendChild(el("p", p.booking + ".", "notes"));
-      if (list(p.activeIngredients).length) c.appendChild(el("p", "Actifs : " + p.activeIngredients.join(", ")));
+      if (list(p.activeIngredients).length) c.appendChild(glossPara("Actifs : ", p.activeIngredients.join(", "), seen));
       var sn = p.scentNotes || {};
       [["top", "Notes de tête"], ["heart", "Notes de cœur"], ["base", "Notes de fond"]].forEach(function (x) {
         if (list(sn[x[0]]).length) c.appendChild(el("p", x[1] + " : " + sn[x[0]].join(", "), "notes"));
       });
-      if (list(p.benefits).length) c.appendChild(el("p", "Bénéfices : " + p.benefits.join(", ")));
+      if (list(p.benefits).length) c.appendChild(glossPara("Bénéfices : ", p.benefits.join(", "), seen));
       if (p.fragranceFree === true) c.appendChild(el("p", "Sans parfum"));
       if (list(p.suitableFor).length) c.appendChild(el("p", "Indiqué par la marque pour : " + p.suitableFor.join(", ")));
-      if (p.description) c.appendChild(el("p", p.description));
+      if (p.description) c.appendChild(glossPara("", p.description, seen));
       var used = list(p.techniques).map(function (id) { return TECH_BY_ID[id]; }).filter(Boolean);
       if (used.length) c.appendChild(el("p", "Technique utilisée : " + used.map(function (t) { return t.name; }).join(", ")));
     }
@@ -637,7 +679,7 @@
         prod.appendChild(document.createTextNode(" — " + fmtPrice(best.p)));
         li.appendChild(prod);
         if (isVerified(best.p) && list(best.p.activeIngredients).length) {
-          li.appendChild(el("p", "Actifs : " + best.p.activeIngredients.join(", "), "step-actives"));
+          li.appendChild(glossPara("Actifs : ", best.p.activeIngredients.join(", "), {}, "step-actives"));
         }
         var why = [];
         if (best.skinOk) why.push("indiqué par la marque pour la peau " + skin);
@@ -765,9 +807,39 @@
     if (u) $(x[1]).href = u;
   });
 
-  /* Navigation par vues : une seule section affichée à la fois (#accueil, #catalogue, …). */
-  var VIEWS = ["accueil", "catalogue", "conseiller", "routines", "histoire", "apropos"];
-  var BASE_TITLE = document.title, current = null;
+  /* Glossaire : liste des définitions ; les termes cités dans une définition y renvoient aussi. */
+  var glossList = $("gloss-list");
+  if (glossList) GLOSSARY.slice().sort(function (a, b) { return norm(a.term).localeCompare(norm(b.term), "fr"); }).forEach(function (g) {
+    var dt = el("dt", g.term);
+    dt.id = "glossaire-" + g.id;
+    dt.tabIndex = -1;
+    var dd = el("dd");
+    var own = {}; own[g.id] = true;
+    dd.appendChild(glossText(g.definition, own));
+    if (g.brand) dd.appendChild(el("span", " D'après les indications de la marque.", "hint small"));
+    glossList.appendChild(dt);
+    glossList.appendChild(dd);
+  });
+  /* Textes fixes de la page « Histoire » marqués data-gloss : termes reliés au glossaire. */
+  Array.prototype.forEach.call(document.querySelectorAll("[data-gloss]"), function (box) {
+    var seen = {};
+    Array.prototype.forEach.call(box.querySelectorAll("p, li"), function (n) {
+      Array.prototype.slice.call(n.childNodes).forEach(function (t) {
+        if (t.nodeType === 3 && t.nodeValue.trim()) n.replaceChild(glossText(t.nodeValue, seen), t);
+      });
+    });
+  });
+
+  /* Navigation par vues : une seule section affichée à la fois (#accueil, #catalogue, …).
+     #glossaire-<terme> ouvre le glossaire sur ce terme ; « Revenir » ramène là où l'on était. */
+  var VIEWS = ["accueil", "catalogue", "conseiller", "routines", "histoire", "apropos", "glossaire"];
+  var BASE_TITLE = document.title, current = null, returnTo = null;
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a.gloss");
+    if (a && current !== "glossaire") returnTo = { view: current, y: window.scrollY, el: a };
+  });
+  var glossBack = $("gloss-back");
+  if (glossBack) glossBack.addEventListener("click", function () { history.back(); });
   function showView(id, focus) {
     current = id;
     VIEWS.forEach(function (v) { $(v).hidden = v !== id; });
@@ -781,9 +853,23 @@
     if (focus && h) h.focus({ preventScroll: true });
   }
   function route(focus) {
-    var id = location.hash.slice(1);
-    if (VIEWS.indexOf(id) !== -1) showView(id, focus);
-    else if (!current) showView("accueil", false);
+    var id = decodeURIComponent(location.hash.slice(1));
+    var term = /^glossaire-/.test(id) ? $(id) : null;
+    if (term) {
+      showView("glossaire", false);
+      if (glossBack) glossBack.hidden = !returnTo;
+      term.scrollIntoView();
+      term.focus({ preventScroll: true });
+    } else if (VIEWS.indexOf(id) !== -1) {
+      var back = returnTo && returnTo.view === id ? returnTo : null;
+      if (id !== "glossaire") returnTo = null;
+      if (glossBack) glossBack.hidden = !returnTo;
+      showView(id, focus && !back);
+      if (back) {
+        window.scrollTo(0, back.y);
+        if (document.contains(back.el)) back.el.focus({ preventScroll: true });
+      }
+    } else if (!current) showView("accueil", false);
   }
   window.addEventListener("hashchange", function () { route(true); });
   route(false);

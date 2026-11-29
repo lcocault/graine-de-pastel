@@ -100,3 +100,14 @@ input,select{font:inherit;padding:.5rem;border:1px solid #8a9487;border-radius:.
 @media(min-width:48rem){.moments{grid-template-columns:repeat(2,1fr)}}
 @media(min-width:64rem){.grid{grid-template-columns:repeat(3,1fr)}.cards{grid-template-columns:repeat(3,1fr)}.moments{grid-template-columns:repeat(3,1fr)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+/* Glossaire : liens en pointillés depuis les fiches, définitions mises en évidence à l'arrivée */
+a.gloss{text-decoration:underline dotted;text-underline-offset:.2em;color:inherit}
+a.gloss:hover{color:var(--mauve)}
+.glossary{margin:1rem 0}
+.glossary dt{font-weight:700;color:var(--deep);margin-top:1rem;padding:.2rem .5rem;border-radius:.4rem;outline:none}
+.glossary dd{margin:.2rem 0 0;padding:0 .5rem}
+.glossary dt:target{background:var(--rose)}
+.glossary dt:target+dd{border-left:3px solid var(--mauve)}
+.gloss-back{position:sticky;top:3.6rem;z-index:5;margin:0;height:0;overflow:visible}
+.glossary dt{scroll-margin-top:8rem}
+@media(min-width:48rem){.gloss-back{top:4.9rem}}
